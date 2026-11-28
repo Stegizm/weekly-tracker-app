@@ -1,5 +1,5 @@
 /* YKS Tracker - Service Worker (offline destek) */
-const CACHE = "yks-tracker-v15";
+const CACHE = "yks-tracker-v16";
 
 const PRECACHE = [
   "./",
