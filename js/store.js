@@ -91,8 +91,9 @@ export function toISO(date = new Date()) {
 }
 
 export function parseISO(iso) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d);
+  if (typeof iso !== "string") return new Date(NaN);
+  const p = iso.split("-").map(Number);
+  return new Date(p[0], (p[1] || 1) - 1, p[2] || 1);
 }
 
 export function addDays(iso, days) {
@@ -115,13 +116,16 @@ function daysBetweenISO(a, b) {
 }
 
 function fmtTR(iso) {
-  if (!iso) return "";
+  if (!iso || typeof iso !== "string") return "";
   const d = parseISO(iso);
+  if (isNaN(d.getTime())) return "";
   return d.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 function fmtShort(iso) {
+  if (!iso || typeof iso !== "string") return "";
   const d = parseISO(iso);
+  if (isNaN(d.getTime())) return "";
   return d.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit" });
 }
 
@@ -314,7 +318,9 @@ function normalize(raw) {
   }
   s.quests = raw.quests && typeof raw.quests === "object" ? raw.quests : { claimed: {} };
   if (!s.quests.claimed) s.quests.claimed = {};
-  if (!s.weekStart) s.weekStart = mondayOf();
+  if (!s.weekStart || typeof s.weekStart !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s.weekStart)) {
+    s.weekStart = mondayOf();
+  }
   s.version = SCHEMA_VERSION;
   return s;
 }
@@ -326,7 +332,7 @@ function normalizeQuestion(q) {
   if (correct + wrong > solved) wrong = Math.max(0, solved - correct);
   return {
     id: q.id || uid(),
-    date: q.date || toISO(),
+    date: (typeof q.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(q.date)) ? q.date : toISO(),
     subject: (q.subject || "").trim(),
     topic: (q.topic || "").trim(),
     solved, correct, wrong
@@ -351,7 +357,7 @@ function normalizeExam(e) {
     : [];
   return {
     id: e.id || uid(),
-    date: e.date || toISO(),
+    date: (typeof e.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.date)) ? e.date : toISO(),
     name: (e.name || "").trim(),
     type: e.type || "Özel",
     rank: Math.max(0, Number(e.rank) || 0),
@@ -1258,7 +1264,7 @@ function exportData() {
   return {
     ...state,
     _meta: {
-      app: "Weekly Tracker App",
+      app: "YKS Haftalık Takip",
       exportedAt: new Date().toISOString(),
       schemaVersion: SCHEMA_VERSION
     }

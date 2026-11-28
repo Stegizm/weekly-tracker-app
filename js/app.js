@@ -129,52 +129,70 @@ function renderCountdown() {
   chip.title = `${esc(c.label)} • ${store.fmtTR(c.date)} — ${c.weeks} hafta kaldı`;
 }
 
-/* ------------------------- PWA ------------------------- */
+/* ------------------------- Önbellek / SW temizliği ------------------------- */
+
+async function clearServiceWorkersAndCaches() {
+  try {
+    if ("serviceWorker" in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+  } catch (e) { /* yoksay */ }
+  try {
+    if (window.caches && caches.keys) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+  } catch (e) { /* yoksay */ }
+}
+
+// ?reset=1 → SW + cache temizle, sorguyu kaldırarak yeniden yükle
+function maybeHardReset() {
+  let reset = false;
+  try { reset = new URLSearchParams(location.search).get("reset") === "1"; } catch (e) {}
+  if (!reset) return false;
+  clearServiceWorkersAndCaches().finally(() => {
+    location.replace(location.pathname + location.hash);
+  });
+  return true;
+}
 
 function initPWA() {
+  // Yeni service worker KAYDETMİYORUZ. Varsa güncellemeyi tetikliyoruz;
+  // yeni "kendini imha eden" sw.js eski önbellekleri temizleyip sayfayı yeniler.
   if (!("serviceWorker" in navigator)) return;
-  if (!/^https?:$/.test(location.protocol)) return;
-  window.addEventListener("load", async () => {
-    try {
-      const hadController = !!navigator.serviceWorker.controller;
-      const reg = await navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" });
-      reg.update();
-      let reloaded = false;
-      navigator.serviceWorker.addEventListener("controllerchange", () => {
-        // Güncelleme sonrası yeni kodun yüklenmesi için bir kez yenile
-        if (hadController && !reloaded) { reloaded = true; location.reload(); }
-      });
-      document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) reg.update();
-      });
-    } catch (e) {
-      console.warn("Service worker kaydedilemedi:", e);
-    }
-  });
+  navigator.serviceWorker.getRegistration()
+    .then((reg) => { if (reg) reg.update(); })
+    .catch(() => {});
 }
 
 /* ------------------------- Ortak yenileme ------------------------- */
 
+function safe(label, fn) {
+  try { fn(); } catch (e) { console.error("[" + label + "]", e); }
+}
+
 function refreshAll() {
-  refreshSchedule();
-  refreshPomodoro();
-  refreshQuestions();
-  refreshExams();
-  refreshNotes();
-  refreshDashboard();
-  refreshCurriculum();
-  refreshResources();
-  refreshLeague();
-  refreshSettings();
-  renderRankChip();
-  renderCountdown();
+  safe("schedule", refreshSchedule);
+  safe("pomodoro", refreshPomodoro);
+  safe("questions", refreshQuestions);
+  safe("exams", refreshExams);
+  safe("notes", refreshNotes);
+  safe("dashboard", refreshDashboard);
+  safe("curriculum", refreshCurriculum);
+  safe("resources", refreshResources);
+  safe("league", refreshLeague);
+  safe("settings", refreshSettings);
+  safe("rank", renderRankChip);
+  safe("countdown", renderCountdown);
 }
 
 function handleChange() {
   refreshAll();
-  applyFont(store.state.settings.font);
-  const granted = evaluateQuests();
-  if (granted.length) {
+  safe("font", () => applyFont(store.state.settings.font));
+  let granted = [];
+  try { granted = evaluateQuests(); } catch (e) { console.error(e); }
+  if (granted && granted.length) {
     toast(`Görev tamamlandı! ${granted.join(", ")} 🎉`, "success");
   }
 }
@@ -182,32 +200,36 @@ function handleChange() {
 /* ------------------------- Başlat ------------------------- */
 
 function boot() {
-  initModal();
+  if (maybeHardReset()) return;
 
-  store.ensureCurriculum();
+  safe("modal", initModal);
+  safe("pwa", initPWA);
 
-  initSchedule();
-  initPomodoro();
-  initQuestions();
-  initExams();
-  initNotes();
-  initDashboard();
-  initCurriculum();
-  initResources();
-  initLeague();
-  initSettings();
+  // Navigasyonu ÖNCE bağla: bir modül hata verse bile sekmeler çalışsın
+  safe("tabs", initTabs);
+  safe("io", initIO);
 
-  applyFont(store.state.settings.font);
-  renderRankChip();
-  renderCountdown();
+  safe("curriculum", () => store.ensureCurriculum());
 
-  initTabs();
-  initIO();
-  initPWA();
+  safe("schedule", initSchedule);
+  safe("pomodoro", initPomodoro);
+  safe("questions", initQuestions);
+  safe("exams", initExams);
+  safe("notes", initNotes);
+  safe("dashboard", initDashboard);
+  safe("konular", initCurriculum);
+  safe("kaynaklar", initResources);
+  safe("lig", initLeague);
+  safe("ayarlar", initSettings);
+
+  safe("font", () => applyFont(store.state.settings.font));
+  safe("rank", renderRankChip);
+  safe("countdown", renderCountdown);
 
   store.subscribe(handleChange);
 
-  const granted = evaluateQuests();
+  let granted = [];
+  try { granted = evaluateQuests(); } catch (e) {}
   if (granted.length) toast(`Görev tamamlandı! ${granted.join(", ")} 🎉`, "success");
 
   $("#rankChip")?.addEventListener("click", () => switchView("dashboard"));

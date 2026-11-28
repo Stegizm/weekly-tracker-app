@@ -3,45 +3,6 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<script>
-(function(){
-  try {
-    var KEY = 'wt_cache_reset_v17';
-    var reset = false;
-    try { reset = new URLSearchParams(location.search).get('reset') === '1'; } catch (e) {}
-
-    function done(go) {
-      try { localStorage.setItem(KEY, '1'); } catch (e) {}
-      if (go === 'reload') location.reload();
-      else if (go === 'replace') location.replace(location.pathname + location.hash);
-    }
-    function clearAll(cb) {
-      var p = Promise.resolve();
-      if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
-        p = navigator.serviceWorker.getRegistrations().then(function (regs) {
-          return Promise.all(regs.map(function (r) { return r.unregister(); }));
-        });
-      }
-      p = p.then(function () {
-        if (window.caches && caches.keys) {
-          return caches.keys().then(function (keys) {
-            return Promise.all(keys.map(function (k) { return caches.delete(k); }));
-          });
-        }
-      });
-      p.then(cb, cb);
-    }
-
-    if (reset) { clearAll(function () { done('replace'); }); return; }
-    if (localStorage.getItem(KEY) === '1') return;
-    if (!('serviceWorker' in navigator) || !navigator.serviceWorker.getRegistrations) { done(); return; }
-    navigator.serviceWorker.getRegistrations().then(function (regs) {
-      if (!regs || regs.length === 0) { done(); return; }
-      clearAll(function () { done('reload'); });
-    }).catch(function () { done(); });
-  } catch (e) {}
-})();
-</script>
 <meta name="theme-color" content="#FFFDF5" />
 <title>Weekly Tracker App — Çalışmayı bir sisteme dönüştür</title>
 <meta name="description" content="Weekly Tracker App — haftalık çalışma, günlük takip, pano, takvim, soru ve deneme analizi. Tek yerde, senin ritminde." />
