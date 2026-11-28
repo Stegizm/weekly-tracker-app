@@ -6,29 +6,49 @@
 <script>
 (function(){
   try {
-    var KEY = 'wt_cache_reset_v16';
-    if (localStorage.getItem(KEY) === '1') return;
-    var finish = function(){ try { localStorage.setItem(KEY, '1'); } catch(e){} };
-    if (!('serviceWorker' in navigator) || !navigator.serviceWorker.getRegistrations) { finish(); return; }
-    navigator.serviceWorker.getRegistrations().then(function(regs){
-      if (!regs || regs.length === 0) { finish(); return; }
-      Promise.all(regs.map(function(r){ return r.unregister(); })).then(function(){
-        var p = (window.caches && caches.keys) ? caches.keys().then(function(keys){
-          return Promise.all(keys.map(function(k){ return caches.delete(k); }));
-        }) : Promise.resolve();
-        p.then(function(){ finish(); location.reload(); }, function(){ finish(); location.reload(); });
+    var KEY = 'wt_cache_reset_v17';
+    var reset = false;
+    try { reset = new URLSearchParams(location.search).get('reset') === '1'; } catch (e) {}
+
+    function done(go) {
+      try { localStorage.setItem(KEY, '1'); } catch (e) {}
+      if (go === 'reload') location.reload();
+      else if (go === 'replace') location.replace(location.pathname + location.hash);
+    }
+    function clearAll(cb) {
+      var p = Promise.resolve();
+      if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+        p = navigator.serviceWorker.getRegistrations().then(function (regs) {
+          return Promise.all(regs.map(function (r) { return r.unregister(); }));
+        });
+      }
+      p = p.then(function () {
+        if (window.caches && caches.keys) {
+          return caches.keys().then(function (keys) {
+            return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          });
+        }
       });
-    }).catch(function(){ finish(); });
-  } catch(e) {}
+      p.then(cb, cb);
+    }
+
+    if (reset) { clearAll(function () { done('replace'); }); return; }
+    if (localStorage.getItem(KEY) === '1') return;
+    if (!('serviceWorker' in navigator) || !navigator.serviceWorker.getRegistrations) { done(); return; }
+    navigator.serviceWorker.getRegistrations().then(function (regs) {
+      if (!regs || regs.length === 0) { done(); return; }
+      clearAll(function () { done('reload'); });
+    }).catch(function () { done(); });
+  } catch (e) {}
 })();
 </script>
-  <meta name="description" content="YKS 11. Sınıf Sayısal için haftalık çalışma, soru, deneme, konu ve odak takip uygulaması." />
+  <meta name="description" content="Weekly Tracker — haftalık çalışma, günlük takip, pano, takvim, soru ve deneme analizi." />
   <meta name="theme-color" content="#FFFDF5" />
   <meta name="color-scheme" content="light" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="YKS Tracker" />
-  <title>YKS Haftalık Takip</title>
+  <meta name="apple-mobile-web-app-title" content="Weekly Tracker" />
+  <title>Weekly Tracker — YKS Haftalık Takip</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -37,7 +57,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=17" />
 </head>
 <body>
   <a class="skip-link" href="#main">İçeriğe geç</a>
@@ -548,6 +568,7 @@
         <div class="head-actions">
           <button id="btnExport" class="btn" type="button">⬇ Dışa Aktar (JSON)</button>
           <button id="btnImport" class="btn" type="button">⬆ İçe Aktar (JSON)</button>
+          <a class="btn" href="?reset=1" title="Service worker önbelleğini temizleyip sayfayı yeniler (veriler korunur)">🧹 Önbelleği Temizle</a>
         </div>
       </div>
     </section>

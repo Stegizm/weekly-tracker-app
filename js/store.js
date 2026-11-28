@@ -1258,7 +1258,7 @@ function exportData() {
   return {
     ...state,
     _meta: {
-      app: "YKS Haftalık Takip",
+      app: "Weekly Tracker App",
       exportedAt: new Date().toISOString(),
       schemaVersion: SCHEMA_VERSION
     }

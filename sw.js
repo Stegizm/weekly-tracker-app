@@ -1,5 +1,5 @@
 /* YKS Tracker - Service Worker (offline destek) */
-const CACHE = "yks-tracker-v16";
+const CACHE = "yks-tracker-v17";
 
 const PRECACHE = [
   "./",
@@ -54,12 +54,19 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    const old = keys.filter((k) => k !== CACHE);
+    await Promise.all(old.map((k) => caches.delete(k)));
+    await self.clients.claim();
+    // Güncelleme ise (eski cache vardı) açık sayfaları zorla yenile
+    if (old.length) {
+      try {
+        const clients = await self.clients.matchAll({ type: "window" });
+        clients.forEach((c) => { try { c.navigate(c.url); } catch (e) {} });
+      } catch (e) {}
+    }
+  })());
 });
 
 self.addEventListener("fetch", (event) => {

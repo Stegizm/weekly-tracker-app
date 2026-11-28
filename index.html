@@ -6,20 +6,40 @@
 <script>
 (function(){
   try {
-    var KEY = 'wt_cache_reset_v16';
-    if (localStorage.getItem(KEY) === '1') return;
-    var finish = function(){ try { localStorage.setItem(KEY, '1'); } catch(e){} };
-    if (!('serviceWorker' in navigator) || !navigator.serviceWorker.getRegistrations) { finish(); return; }
-    navigator.serviceWorker.getRegistrations().then(function(regs){
-      if (!regs || regs.length === 0) { finish(); return; }
-      Promise.all(regs.map(function(r){ return r.unregister(); })).then(function(){
-        var p = (window.caches && caches.keys) ? caches.keys().then(function(keys){
-          return Promise.all(keys.map(function(k){ return caches.delete(k); }));
-        }) : Promise.resolve();
-        p.then(function(){ finish(); location.reload(); }, function(){ finish(); location.reload(); });
+    var KEY = 'wt_cache_reset_v17';
+    var reset = false;
+    try { reset = new URLSearchParams(location.search).get('reset') === '1'; } catch (e) {}
+
+    function done(go) {
+      try { localStorage.setItem(KEY, '1'); } catch (e) {}
+      if (go === 'reload') location.reload();
+      else if (go === 'replace') location.replace(location.pathname + location.hash);
+    }
+    function clearAll(cb) {
+      var p = Promise.resolve();
+      if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+        p = navigator.serviceWorker.getRegistrations().then(function (regs) {
+          return Promise.all(regs.map(function (r) { return r.unregister(); }));
+        });
+      }
+      p = p.then(function () {
+        if (window.caches && caches.keys) {
+          return caches.keys().then(function (keys) {
+            return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          });
+        }
       });
-    }).catch(function(){ finish(); });
-  } catch(e) {}
+      p.then(cb, cb);
+    }
+
+    if (reset) { clearAll(function () { done('replace'); }); return; }
+    if (localStorage.getItem(KEY) === '1') return;
+    if (!('serviceWorker' in navigator) || !navigator.serviceWorker.getRegistrations) { done(); return; }
+    navigator.serviceWorker.getRegistrations().then(function (regs) {
+      if (!regs || regs.length === 0) { done(); return; }
+      clearAll(function () { done('reload'); });
+    }).catch(function () { done(); });
+  } catch (e) {}
 })();
 </script>
 <meta name="theme-color" content="#FFFDF5" />
@@ -573,6 +593,7 @@
           <li><a href="app.html#ayarlar">Verilerini dışa aktar</a></li>
           <li><a href="app.html#ayarlar">Yazı tipi &amp; tema</a></li>
           <li><a href="app.html">Çevrimdışı çalışır</a></li>
+          <li><a href="?reset=1">Önbelleği temizle</a></li>
         </ul>
       </div>
     </div>

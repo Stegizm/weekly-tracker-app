@@ -59,7 +59,7 @@ function updateDisplay() {
   if (pause) pause.disabled = !running;
   document.title = running
     ? `${fmt(remaining)} • YKS Tracker`
-    : "YKS Haftalık Takip";
+    : "Weekly Tracker";
 }
 
 function tick() {
