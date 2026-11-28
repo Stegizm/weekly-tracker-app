@@ -1,8 +1,12 @@
-# YKS Haftalık Takip
+# Weekly Tracker App
 
-**YD Studios** tarafından geliştirilen, lise ve üniversite öğrencileri için haftalık çalışma, soru, deneme, konu takibi ve motivasyon uygulaması. Tamamen istemci taraflı çalışır (localStorage), PWA olarak kurulabilir ve opsiyonel **canlı sınıf ligi** backend'i ile gelir.
+**YD Studios** tarafından geliştirilen, lise ve üniversite öğrencileri için haftalık çalışma, günlük takip, pano, takvim, soru/deneme analizi ve motivasyon uygulaması. Tamamen istemci taraflı çalışır (localStorage), PWA olarak kurulabilir ve opsiyonel **canlı sınıf ligi** backend'i ile gelir.
 
-> Ana sayfa: `index.html` (YD Studios landing) · Uygulama: `app.html` · API: `api/league.js`
+İki modül tek çatı altında:
+1. **Weekly Tracker (YKS)** — haftalık program, soru, deneme, konu matrisi, rütbe.
+2. **Günlük Takip & Pano** — günlük görev/alışkanlık/notlar, sürükle-bırak pano, takvim/geçmiş.
+
+> Ana sayfa: `index.html` (landing) · YKS uygulaması: `app.html` · Günlük Takip & Pano: `pano/index.html` · API: `api/league.js`
 
 ---
 
@@ -37,6 +41,7 @@
 | **Kaynak Takibi** | Kitap/kaynak, sayfa/test ilerlemesi, günlük hedef ve seri. |
 | **Hafif Mod** | Zor günlerde hedefi “1 mini blok + 10 soru”ya indirir; görev hedefleri de düşer. |
 | **Ayarlar** | Font (Super Melon Hunter dahil), tema, geri sayım, dersler, rütbe isimleri, otomatik yedek, JSON dışa/içe aktarma. |
+| **Günlük Takip & Pano** | `pano/` altında tam modül: görevler, alışkanlıklar, notlar, sürükle-bırak pano, takvim/geçmiş, tema ve ses. |
 | **PWA** | Kurulabilir, çevrimdışı çalışır (service worker), ana ekrana eklenebilir. |
 
 ---
@@ -59,7 +64,11 @@
 ```
 .
 ├── index.html              # YD Studios landing (tanıtım + giriş)
-├── app.html                # Asıl uygulama (sekmeler)
+├── app.html                # YKS uygulaması (sekmeler)
+├── pano/                   # Günlük Takip & Pano modülü
+│   ├── index.html
+│   ├── css/styles.css
+│   └── js/*.js
 ├── manifest.json           # PWA manifest (start_url: app.html)
 ├── sw.js                   # Service worker (offline + önbellek)
 ├── api/
@@ -107,6 +116,7 @@ python3 -m http.server 8000
 
 - Landing: <http://localhost:8000>
 - Uygulama: <http://localhost:8000/app.html>
+- Günlük Takip & Pano: <http://localhost:8000/pano/index.html>
 - Telefon (aynı Wi-Fi): `http://<yerel-ip>:8000`
 
 > `python3 -m http.server` API'yi çalıştırmaz; lig ekranı otomatik olarak **yerel moda** düşer. Canlı lig için Vercel ortamı gerekir.

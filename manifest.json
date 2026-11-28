@@ -1,7 +1,7 @@
 {
-  "name": "YKS Haftalık Çalışma & Soru Takibi",
-  "short_name": "YKS Tracker",
-  "description": "11. Sınıf Sayısal YKS hazırlığı için haftalık program, odak sayacı, soru takibi ve not defteri.",
+  "name": "Weekly Tracker App",
+  "short_name": "Weekly Tracker",
+  "description": "Haftalık çalışma, günlük takip, pano, takvim, soru ve deneme analizi. Tek yerde.",
   "lang": "tr",
   "dir": "ltr",
   "start_url": "./app.html",

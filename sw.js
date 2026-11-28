@@ -1,5 +1,5 @@
 /* YKS Tracker - Service Worker (offline destek) */
-const CACHE = "yks-tracker-v14";
+const CACHE = "yks-tracker-v15";
 
 const PRECACHE = [
   "./",
@@ -8,6 +8,18 @@ const PRECACHE = [
   "./manifest.json",
   "./css/styles.css",
   "./js/app.js",
+  "./pano/index.html",
+  "./pano/css/styles.css",
+  "./pano/js/sound.js",
+  "./pano/js/store.js",
+  "./pano/js/ui.js",
+  "./pano/js/theme.js",
+  "./pano/js/editor.js",
+  "./pano/js/today.js",
+  "./pano/js/pano.js",
+  "./pano/js/history.js",
+  "./pano/js/settings.js",
+  "./pano/js/app.js",
   "./js/store.js",
   "./js/ui.js",
   "./js/charts.js",
