@@ -19,3 +19,5 @@ node_modules/
 # Yerel test artefaktları
 _*test.html
 _*frame.html
+# Yerel ekran görüntüleri
+Ekran Görüntüsü_*.png
