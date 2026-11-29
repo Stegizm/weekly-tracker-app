@@ -9,7 +9,7 @@ window.DT = window.DT || {};
     const mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
     function resolve() {
-        const mode = (DT.state.settings && DT.state.settings.theme) || 'system';
+        const mode = (DT.state.settings && DT.state.settings.theme) || 'light';
         if (mode === 'light' || mode === 'dark') return mode;
         return (mql && mql.matches) ? 'dark' : 'light';
     }

@@ -58,7 +58,7 @@ function updateDisplay() {
   if (start) start.disabled = running;
   if (pause) pause.disabled = !running;
   document.title = running
-    ? `${fmt(remaining)} • YKS Tracker`
+    ? `${fmt(remaining)} • Obsidion Studios`
     : "YKS Haftalık Takip";
 }
 

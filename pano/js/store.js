@@ -26,7 +26,7 @@ window.DT = window.DT || {};
         '#0061A4', '#7D5260', '#4A4458', '#00696D'
     ];
     const DEFAULT_SETTINGS = {
-        theme: 'system',        // 'system' | 'light' | 'dark'
+        theme: 'light',        // 'system' | 'light' | 'dark'
         background: null,        // dataURL | null
         defaultView: 'list',     // 'list' | 'board'
         sound: true
