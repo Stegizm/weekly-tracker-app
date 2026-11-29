@@ -70,11 +70,9 @@
   .brand { display: flex; align-items: center; gap: 11px; }
   .brand__logo {
     width: 40px; height: 40px; display: grid; place-items: center;
-    background: var(--cream); border: 2px solid var(--ink);
-    border-radius: 13px; overflow: hidden; flex: none;
-    box-shadow: var(--shadow-sm);
+    flex: none;
   }
-  .brand__logo img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
+  .brand__logo img { width: 100%; height: 100%; object-fit: contain; }
   .brand__name { font-family: var(--font-display); font-size: 19px; font-weight: 800; }
   .brand__name span { color: var(--violet-deep); }
   .nav__links { display: none; gap: 34px; font-size: 15px; font-weight: 600; color: var(--ink-65); }
@@ -235,7 +233,6 @@
   .footer__grid { display: grid; gap: 36px; padding-bottom: 40px; border-bottom: 1px solid rgba(255,253,245,.12); }
   @media (min-width: 768px) { .footer__grid { grid-template-columns: 2fr 1fr 1fr 1.3fr; } }
   .footer__brand { display: flex; align-items: center; gap: 11px; margin-bottom: 14px; }
-  .footer__brand .brand__logo { box-shadow: none; }
   .footer p { color: rgba(255,253,245,.6); font-size: 14px; max-width: 20rem; line-height: 1.6; }
   .socials { display: flex; gap: 10px; margin-top: 18px; }
   .socials a { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,253,245,.1); font-size: 16px; transition: background .2s; }

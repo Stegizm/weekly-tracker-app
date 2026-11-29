@@ -130,19 +130,9 @@ a { color: var(--accent-deep); }
   display: grid;
   place-items: center;
   width: 42px; height: 42px;
-  border-radius: 13px;
-  background: var(--cream);
-  border: var(--border-w) solid var(--ink);
-  box-shadow: 3px 3px 0 var(--ink);
-  color: #fff;
-  font-family: var(--app-heading);
-  font-weight: 800;
-  font-size: 0.78rem;
-  letter-spacing: 0.02em;
   flex: none;
-  overflow: hidden;
 }
-.topbar__logo img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+.topbar__logo img { width: 100%; height: 100%; object-fit: contain; }
 .topbar__titles { display: flex; flex-direction: column; min-width: 0; }
 .topbar__titles strong { font-family: var(--app-heading); font-size: 1rem; font-weight: 800; }
 .topbar__titles small { color: var(--muted); font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
