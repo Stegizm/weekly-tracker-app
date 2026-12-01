@@ -158,6 +158,12 @@ window.DT = window.DT || {};
 
         if (data.settings && typeof data.settings === 'object') {
             DT.state.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings);
+            // Eski varsayılan 'system'di: bir kez 'light'a taşı (açık tema varsayılanı)
+            if (DT.state.settings.theme === 'system' && !DT.state.settings.lightDefaultMigrated) {
+                DT.state.settings.theme = 'light';
+                DT.state.settings.lightDefaultMigrated = true;
+                save();
+            }
         }
         if (Array.isArray(data.records)) {
             DT.state.records = data.records.map(normalizeRecord).filter(Boolean);
