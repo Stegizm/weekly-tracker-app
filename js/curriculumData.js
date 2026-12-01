@@ -4,33 +4,134 @@
    ========================================================= */
 
 export const CURRICULUM_SEED = {
-  /* ---------------- Eski Müfredat: Lise ---------------- */
+  /* ---------------- Lise (9-11 Maarif Modeli, 12 Eski Müfredat) ---------------- */
   "9. Sınıf": {
-    "Matematik": ["Mantık", "Kümeler", "Denklemler ve Eşitsizlikler", "Üslü ve Köklü İfadeler", "Oran-Orantı", "Problemler", "Veri ve İstatistik", "Üçgenler", "Eşlik ve Benzerlik", "Dörtgenler"],
-    "Fizik": ["Fizik Bilimine Giriş", "Madde ve Özellikleri", "Hareket ve Kuvvet", "Enerji", "Isı ve Sıcaklık", "Elektrostatik"],
-    "Kimya": ["Kimya Bilimi", "Atom ve Periyodik Sistem", "Kimyasal Türler Arası Etkileşim", "Maddenin Halleri", "Doğa ve Kimya"],
-    "Biyoloji": ["Yaşam Bilimi ve Biyoloji", "Hücre", "Canlılar Dünyası", "Hücre Bölünmeleri", "Kalıtım", "Ekosistem"],
-    "Türk Dili ve Edebiyatı": ["Edebiyata Giriş", "Şiir", "Hikâye", "Roman", "Tiyatro", "Dil Bilgisi"],
-    "Tarih": ["Tarih ve Zaman", "İnsanlığın İlk Dönemleri", "Orta Çağ'da Dünya", "İlk Türk Devletleri", "İslam Tarihi"],
-    "Coğrafya": ["Doğa ve İnsan", "Dünya'nın Şekli ve Hareketleri", "Harita Bilgisi", "İklim Bilgisi", "Yer Şekilleri"]
+    "Matematik": [
+      "Sayı Kümeleri", "Doğal Sayılar ve Tam Sayılar", "Rasyonel Sayılar", "Ondalık Gösterimler",
+      "Üslü Sayılar", "Köklü Sayılar", "Aralıklar",
+      "Doğrusal Fonksiyonlar", "Mutlak Değer", "Denklemler", "Eşitsizlikler",
+      "Üçgende Açılar", "Üçgende Kenar-Açı İlişkileri", "Üçgen Eşitsizliği", "Dik Üçgen",
+      "Dönüşüm Geometrisi", "Eşlik", "Benzerlik", "Tales Teoremi", "Öklid Bağıntıları", "Pisagor Teoremi",
+      "Problem Çözme Stratejileri", "Algoritma", "Mantık Bağlaçları", "Koşul ve Döngü",
+      "Veri Toplama", "Veri Düzenleme ve Grafikler", "Merkezi Eğilim Ölçüleri", "Veri Yorumlama",
+      "Deneysel Olasılık", "Teorik Olasılık", "Olasılık Hesaplamaları"
+    ],
+    "Fizik": [
+      "Fizik Bilimi ve Kariyer Keşfi", "Ölçme ve Birimler", "Skaler ve Vektörel Büyüklükler",
+      "Temel Kuvvetler", "Hareket", "Konum ve Yer Değiştirme", "Hız ve Sürat", "İvme",
+      "Basınç", "Sıvı Basıncı", "Kaldırma Kuvveti", "Bernoulli İlkesi",
+      "İç Enerji", "Isı ve Sıcaklık", "Hâl Değişimi", "Isı Aktarımı"
+    ],
+    "Kimya": [
+      "Kimya ve Güvenlik", "Laboratuvar Malzemeleri", "Atom ve Periyodik Tablo",
+      "Kimyasal Türler Arası Etkileşimler", "Kimyasal Bağlar", "Molekül Yapıları",
+      "Katı ve Sıvıların Özellikleri", "Nanoparçacıklar", "Kimya ve Çevre"
+    ],
+    "Biyoloji": [
+      "Bilimsel Yöntem", "Canlıların Ortak Özellikleri", "Virüsler",
+      "Canlıların Sınıflandırılması", "Biyoçeşitlilik",
+      "Su ve Mineraller", "Karbonhidratlar", "Yağlar", "Proteinler", "Enzimler",
+      "Hücre Yapısı", "Organeller", "Madde Geçişi"
+    ],
+    "Türk Dili ve Edebiyatı": [
+      "Sözün İnceliği", "Anlam Arayışı", "Anlamın Yapı Taşları", "Dilin Zenginliği",
+      "Metin Türleri", "Sözcükte ve Cümlede Anlam", "Dil Bilgisi", "Yazım ve Noktalama",
+      "Okuma Becerileri", "Yazma Becerileri", "Dinleme ve Konuşma"
+    ],
+    "Tarih": [
+      "Tarih ve Zaman", "Tarih Yazıcılığı ve Kaynaklar", "Geçmişin İnşa Sürecinde Tarih",
+      "Eski Çağ Medeniyetleri", "Anadolu Uygarlıkları",
+      "Orta Çağ Medeniyetleri", "İslam Medeniyeti", "Türk-İslam Devletleri",
+      "Orta Çağ'da Ticaret ve Kültür"
+    ],
+    "Coğrafya": [
+      "Coğrafyanın Doğası", "Mekânsal Bilgi Teknolojileri",
+      "Doğal Sistemler ve Süreçler", "Beşerî Sistemler ve Süreçler",
+      "Ekonomik Faaliyetler ve Etkileri", "Afetler ve Sürdürülebilir Çevre"
+    ]
   },
   "10. Sınıf": {
-    "Matematik": ["Fonksiyonlar", "Polinomlar", "İkinci Dereceden Denklemler", "Dörtgenler ve Çokgenler", "Uzay Geometri", "Olasılık"],
-    "Fizik": ["Elektrik ve Manyetizma", "Basınç ve Kaldırma Kuvveti", "Dalgalar", "Optik"],
-    "Kimya": ["Kimyasal Tepkimeler", "Karışımlar", "Asitler-Bazlar-Tuzlar", "Kimya Her Yerde"],
-    "Biyoloji": ["Kalıtım", "Ekosistem", "Güncel Çevre Sorunları", "Sistemler"],
-    "Türk Dili ve Edebiyatı": ["Şiir", "Destan ve Efsane", "Hikâye", "Roman", "Tiyatro", "Anı", "Dil Bilgisi"],
-    "Tarih": ["Türk-İslam Devletleri", "Osmanlı Kuruluş-Yükseliş", "Anadolu Beylikleri", "Dünya Gücü Osmanlı"],
-    "Coğrafya": ["Nüfus", "Göç", "Ekonomik Faaliyetler", "Türkiye'de Nüfus ve Yerleşme"]
+    "Matematik": [
+      "Dik Üçgende Trigonometri", "Trigonometrik Oranlar", "Yardımcı Elemanlar",
+      "Sinüs Teoremi", "Kosinüs Teoremi", "Üçgende Alan",
+      "Veri Toplama", "Grafikler", "Merkezi Eğilim ve Yayılım Ölçüleri",
+      "Asal Sayılar", "Bölünebilme", "EBOB-EKOK",
+      "Fonksiyonlar", "Karesel Fonksiyonlar", "Karekök Fonksiyonu", "Rasyonel Fonksiyonlar", "Fonksiyon Grafikleri",
+      "Sayma", "Permütasyon", "Kombinasyon", "Algoritma",
+      "Koordinat Düzlemi", "Doğru Denklemi", "Nokta-Doğru İlişkisi",
+      "Deneysel ve Teorik Olasılık"
+    ],
+    "Fizik": [
+      "Hareket", "Düzgün Doğrusal Hareket", "İvmeli Hareket",
+      "Newton'un Hareket Yasaları", "Kuvvet ve Hareket",
+      "Enerji Türleri", "Enerjinin Korunumu", "İş ve Güç",
+      "Elektrik Akımı", "Direnç ve Ohm Yasası", "Basit Elektrik Devreleri",
+      "Dalgalar", "Ses Dalgaları", "Işık ve Dalga Özellikleri"
+    ],
+    "Kimya": [
+      "Kimyasal Tepkimeler", "Gazlar",
+      "Çözeltiler", "Karışımlar", "Madde Çeşitliliği",
+      "Çevre ve Kaynaklar", "Sürdürülebilirlik"
+    ],
+    "Biyoloji": [
+      "Canlılarda Enerji Akışı", "Fotosentez", "Solunum", "Beslenme", "Metabolizma",
+      "Canlı-Çevre İlişkileri", "Ekosistem", "Popülasyon", "Sürdürülebilirlik"
+    ],
+    "Türk Dili ve Edebiyatı": [
+      "Sözün Ezgisi", "Kelimelerin Ritmi", "Dünden Bugüne", "Nesillerin Mirası",
+      "Metin Türleri", "Dil Bilgisi", "Yazım ve Noktalama", "Okuma ve Yazma Becerileri"
+    ],
+    "Tarih": [
+      "Türkistan'dan Türkiye'ye (1040-1299)",
+      "Türklerin Anadolu'ya Yönelişi", "Büyük Selçuklu Devleti", "Anadolu Selçuklu Devleti", "Anadolu Beylikleri",
+      "Beylikten Devlete Osmanlı (1299-1453)",
+      "Osmanlı'nın Kuruluşu", "Kuruluş Dönemi Savaşları", "Devletleşme", "İstanbul'un Fethi"
+    ],
+    "Coğrafya": [
+      "Coğrafyanın Doğası", "Mekânsal Bilgi Teknolojileri",
+      "Doğal Sistemler ve Süreçler", "Beşerî Sistemler ve Süreçler",
+      "Nüfus ve Göç", "Yerleşme",
+      "Ekonomik Faaliyetler ve Etkileri", "Afetler ve Sürdürülebilir Çevre"
+    ]
   },
   "11. Sınıf": {
-    "Matematik": ["Trigonometri", "Analitik Geometri (Doğru Denklemi)", "Çember ve Daire", "Fonksiyonlarda Uygulamalar (Parabol)", "İkinci Dereceden Denklemler", "İkinci Dereceden Eşitsizlikler", "Uzay Geometri", "Olasılık", "İstatistik"],
-    "Fizik": ["Vektörler", "Kuvvet ve Hareket", "Newton'un Hareket Yasaları", "Enerji", "İtme ve Momentum", "Tork ve Denge", "Basit Makineler", "Elektrik ve Manyetizma", "Dalgalar", "Basit Harmonik Hareket"],
-    "Kimya": ["Modern Atom Teorisi", "Gazlar", "Sıvı Çözeltiler ve Çözünürlük", "Kimyasal Tepkimelerde Enerji", "Kimyasal Tepkimelerde Hız", "Kimyasal Denge", "Asit-Baz Dengesi", "Çözünürlük Dengesi"],
-    "Biyoloji": ["Sinir Sistemi", "Endokrin Sistem", "Duyu Organları", "Destek ve Hareket Sistemi", "Sindirim Sistemi", "Dolaşım Sistemi", "Solunum Sistemi", "Boşaltım Sistemi", "Üreme Sistemi ve Gelişme", "Komünite ve Popülasyon Ekolojisi"],
-    "Türk Dili ve Edebiyatı": ["Şiir", "Hikâye", "Roman", "Tiyatro", "Makale", "Dil Bilgisi"],
-    "Tarih": ["Osmanlı Dağılma Dönemi", "Değişen Dünya Dengeleri", "I. Dünya Savaşı"],
-    "Coğrafya": ["Küresel Ortam ve Bölgeler", "Ekonomik Faaliyetler", "Türkiye'nin Coğrafi Özellikleri"]
+    "Matematik": [
+      "Veri Toplama ve Düzenleme", "Grafikler", "İstatistiksel Yorumlama",
+      "Dörtgenler", "Paralelkenar", "Eşkenar Dörtgen", "Yamuk", "Deltoid", "Dikdörtgen", "Kare",
+      "Çokgenler", "Düzgün Çokgenler",
+      "Fonksiyonlar", "Trigonometri", "Üstel Fonksiyon", "Logaritma",
+      "Fonksiyon İşlemleri", "Bileşke Fonksiyon", "Ters Fonksiyon"
+    ],
+    "Fizik": [
+      "Hareket", "Kuvvet", "Newton'un Hareket Yasaları",
+      "Elektrik Alan", "Manyetik Alan", "Elektrik ve Manyetizma",
+      "Madde ve Özellikleri", "Maddenin Doğası",
+      "Işık", "Aynalar", "Mercekler", "Görme"
+    ],
+    "Kimya": [
+      "Kimyasal Tepkimelerde Enerji", "Tepkime Hızı", "Kimyasal Denge",
+      "Madde Çeşitliliği", "Çözünürlük", "Asit-Baz Dengesi",
+      "Çevre ve Kaynaklar", "Sürdürülebilirlik"
+    ],
+    "Biyoloji": [
+      "Sinir Sistemi", "Duyu Organları", "Endokrin Sistem",
+      "Homeostazi", "Boşaltım Sistemi", "Solunum Sistemi", "Dolaşım Sistemi", "Sindirim Sistemi", "Destek ve Hareket Sistemi"
+    ],
+    "Türk Dili ve Edebiyatı": [
+      "Bir Diyeceğim Var!", "Kültür Yolculuğu", "Yaşamın İzinde",
+      "Metin Türleri", "Dil Bilgisi", "Yazım ve Noktalama", "Okuma ve Yazma Becerileri"
+    ],
+    "Tarih": [
+      "Değişen Dünyada Osmanlı Devleti (1683-1789)", "Lale Devri", "Islahatlar",
+      "Dönüşüm Sürecinde Osmanlı (1789-1908)", "Osmanlı'da Yenileşme", "Sanayi Devrimi ve Osmanlı",
+      "Savaşlar Sarmalında Osmanlı (1908-1918)", "I. Dünya Savaşı", "Mondros Ateşkesi"
+    ],
+    "Coğrafya": [
+      "Coğrafyanın Doğası", "Mekânsal Bilgi Teknolojileri",
+      "Doğal Sistemler ve Süreçler", "Beşerî Sistemler ve Süreçler",
+      "Ekonomik Faaliyetler ve Etkileri", "Afetler ve Sürdürülebilir Çevre",
+      "Küresel Ortam ve Bölgeler"
+    ]
   },
   "12. Sınıf": {
     "Matematik": ["Fonksiyonlarda Uygulamalar", "Limit", "Türev", "İntegral", "Diziler", "Logaritma", "Katı Cisimler"],

@@ -202,6 +202,10 @@ function handleChange() {
 function boot() {
   if (maybeHardReset()) return;
 
+  // Zamanı geçmiş haftaları otomatik arşivleyip güncel haftaya geç
+  let rolledWeek = false;
+  try { rolledWeek = store.autoAdvanceWeek(); } catch (e) { console.error(e); }
+
   safe("modal", initModal);
   safe("pwa", initPWA);
 
@@ -231,6 +235,19 @@ function boot() {
   let granted = [];
   try { granted = evaluateQuests(); } catch (e) {}
   if (granted.length) toast(`Görev tamamlandı! ${granted.join(", ")} 🎉`, "success");
+  if (rolledWeek) toast("Yeni haftaya otomatik geçildi.", "info");
+
+  // Sekme açıkken de hafta sınırı geçilirse otomatik ilerle
+  const checkWeekRollover = () => {
+    try {
+      if (store.autoAdvanceWeek()) toast("Yeni haftaya otomatik geçildi.", "info");
+    } catch (e) { console.error(e); }
+  };
+  window.addEventListener("focus", checkWeekRollover);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkWeekRollover();
+  });
+  setInterval(checkWeekRollover, 60 * 1000);
 
   $("#rankChip")?.addEventListener("click", () => switchView("dashboard"));
   $("#countdownChip")?.addEventListener("click", () => switchView("ayarlar"));

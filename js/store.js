@@ -7,7 +7,7 @@ import { CURRICULUM_SEED } from "./curriculumData.js";
 const STORAGE_KEY = "yks_tracker_v1";
 const BACKUP_KEY = "yks_tracker_v1_backup";
 const SCHEMA_VERSION = 2;
-const SEED_VERSION = 2;
+const SEED_VERSION = 3;
 
 /** @typedef {'monday'|'tuesday'|'wednesday'|'thursday'|'friday'|'saturday'|'sunday'} DayKey */
 
@@ -40,11 +40,11 @@ export const CURRICULUM_STATUSES = ["Hiç Başlanmadı", "Çalışılıyor", "Te
 export const CURRICULUM_SYSTEMS = {
   "eski": {
     label: "Eski Müfredat",
-    grades: ["9. Sınıf", "10. Sınıf", "11. Sınıf", "12. Sınıf", "TYT", "AYT", "Üniversite 1", "Üniversite 2"]
+    grades: ["12. Sınıf", "TYT", "AYT", "Üniversite 1", "Üniversite 2"]
   },
   "maarif": {
     label: "Maarif Müfredatı",
-    grades: ["Maarif 1. Aşama", "Maarif 2. Aşama"]
+    grades: ["9. Sınıf", "10. Sınıf", "11. Sınıf", "Maarif 1. Aşama", "Maarif 2. Aşama"]
   }
 };
 
@@ -204,6 +204,10 @@ function defaultState() {
       subjects: [...DEFAULT_SUBJECTS],
       pomodoroPresets: [25, 30, 40],
       goal: { examType: "", targetNet: 0, targetRank: 0, label: "" },
+      goals: {
+        first: { label: "", targetNet: 0, targetRank: 0 },
+        second: { label: "", targetNet: 0, targetRank: 0 }
+      },
       ranks: null,
       font: "playful",
       username: "",
@@ -213,7 +217,10 @@ function defaultState() {
       lightMode: false,
       autoBackup: true,
       resourceDailyGoal: 20,
-      curriculumSystem: "eski"
+      curriculumSystem: "eski",
+      blockSystem: "eski",       // blok konu önerileri için müfredat
+      blockGrade: "",            // blok konu önerileri için sınıf/seviye
+      topicSetupDone: false      // sınıf & müfredat bir kez soruldu mu
     },
     seeded: { curriculum: false, curriculumVersion: 0 },
     history: [],
@@ -249,6 +256,24 @@ function normalize(raw) {
   s.settings.goal = { examType: "", targetNet: 0, targetRank: 0, label: "", ...(raw.settings?.goal || {}) };
   s.settings.goal.targetNet = Math.max(0, Number(s.settings.goal.targetNet) || 0);
   s.settings.goal.targetRank = Math.max(0, Number(s.settings.goal.targetRank) || 0);
+  {
+    const normGoal = (o) => ({
+      label: String(o?.label || "").trim(),
+      targetNet: Math.max(0, Number(o?.targetNet) || 0),
+      targetRank: Math.max(0, Number(o?.targetRank) || 0)
+    });
+    const rg = raw.settings?.goals || {};
+    s.settings.goals = { first: normGoal(rg.first), second: normGoal(rg.second) };
+    // Eski tek hedefi yeni iki slota taşı (veri kaybı olmasın)
+    if (!rg.first && !rg.second && (s.settings.goal.targetNet || s.settings.goal.targetRank)) {
+      const slot = /^AYT/i.test(s.settings.goal.examType || "") ? "second" : "first";
+      s.settings.goals[slot] = {
+        label: s.settings.goal.label || "",
+        targetNet: s.settings.goal.targetNet,
+        targetRank: s.settings.goal.targetRank
+      };
+    }
+  }
   s.settings.ranks = Array.isArray(raw.settings?.ranks) ? raw.settings.ranks : null;
   { const f = raw.settings?.font; s.settings.font = (!f || f === "system") ? "playful" : f; }
   s.settings.targetDate = raw.settings?.targetDate || "";
@@ -257,19 +282,27 @@ function normalize(raw) {
   s.settings.autoBackup = raw.settings?.autoBackup === undefined ? true : Boolean(raw.settings.autoBackup);
   s.settings.resourceDailyGoal = Math.max(0, Number(raw.settings?.resourceDailyGoal) || 0) || 20;
   s.settings.curriculumSystem = CURRICULUM_SYSTEMS[raw.settings?.curriculumSystem] ? raw.settings.curriculumSystem : "eski";
+  s.settings.blockSystem = CURRICULUM_SYSTEMS[raw.settings?.blockSystem] ? raw.settings.blockSystem : "eski";
+  s.settings.blockGrade = GRADES.includes(raw.settings?.blockGrade) ? raw.settings.blockGrade : "";
+  s.settings.topicSetupDone = Boolean(raw.settings?.topicSetupDone);
   s.settings.username = String(raw.settings?.username || "").trim();
   s.settings.className = GRADES.includes(raw.settings?.className) ? raw.settings.className : "11. Sınıf";
   s.schedule = { ...emptySchedule(), ...(raw.schedule || {}) };
+  const optNum = (v) => (v === null || v === undefined || v === "") ? null : Math.max(0, Number(v) || 0);
   for (const d of DAYS) {
     if (!Array.isArray(s.schedule[d.key])) s.schedule[d.key] = [];
     s.schedule[d.key] = s.schedule[d.key].map((b) => ({
       id: b.id || uid(),
       subject: b.subject || "",
+      topic: (b.topic || "").trim(),
       task: b.task || "",
       minutes: Number(b.minutes) || 0,
       startTime: b.startTime || "",
       endTime: b.endTime || "",
       questionTarget: Math.max(0, Number(b.questionTarget) || 0),
+      correct: optNum(b.correct),
+      wrong: optNum(b.wrong),
+      blank: optNum(b.blank),
       done: Boolean(b.done)
     }));
   }
@@ -476,16 +509,24 @@ function grantXPInternal(amount, reason, dateISO = toISO()) {
 
 /* ------------------------- Program (bloklar) ------------------------- */
 
+function optNum(v) {
+  return (v === null || v === undefined || v === "") ? null : Math.max(0, Number(v) || 0);
+}
+
 function addBlock(day, data) {
   const list = state.schedule[day];
   const block = {
     id: uid(),
     subject: (data.subject || "").trim(),
+    topic: (data.topic || "").trim(),
     task: (data.task || "").trim(),
     minutes: Number(data.minutes) || 0,
     startTime: data.startTime || "",
     endTime: data.endTime || "",
     questionTarget: Math.max(0, Number(data.questionTarget) || 0),
+    correct: optNum(data.correct),
+    wrong: optNum(data.wrong),
+    blank: optNum(data.blank),
     done: false
   };
   list.push(block);
@@ -497,9 +538,36 @@ function updateBlock(day, id, patch) {
   const list = state.schedule[day];
   const i = list.findIndex((b) => b.id === id);
   if (i < 0) return;
-  list[i] = { ...list[i], ...patch };
-  if (typeof patch.minutes !== "undefined") list[i].minutes = Number(patch.minutes) || 0;
+  const next = { ...list[i], ...patch };
+  next.minutes = Number(next.minutes) || 0;
+  next.questionTarget = Math.max(0, Number(next.questionTarget) || 0);
+  if ("correct" in patch) next.correct = optNum(patch.correct);
+  if ("wrong" in patch) next.wrong = optNum(patch.wrong);
+  if ("blank" in patch) next.blank = optNum(patch.blank);
+  if ("topic" in patch) next.topic = String(next.topic || "").trim();
+  list[i] = next;
   commit({ type: "schedule" });
+}
+
+/** Bloğun doğru/yanlış sonucunu kaydeder. */
+function setBlockResult(day, id, result) {
+  const list = state.schedule[day] || [];
+  const b = list.find((x) => x.id === id);
+  if (!b) return;
+  b.correct = optNum(result.correct);
+  b.wrong = optNum(result.wrong);
+  b.blank = optNum(result.blank);
+  commit({ type: "schedule" });
+}
+
+/** Blok konu önerileri için sınıf/müfredat tercihini kaydeder. */
+function setBlockTopicPrefs(prefs) {
+  const sys = prefs && prefs.system;
+  const grade = prefs && prefs.grade;
+  if (CURRICULUM_SYSTEMS[sys]) state.settings.blockSystem = sys;
+  state.settings.blockGrade = GRADES.includes(grade) ? grade : "";
+  if (state.settings.blockGrade) state.settings.topicSetupDone = true;
+  commit({ type: "settings" });
 }
 
 function removeBlock(day, id) {
@@ -545,22 +613,81 @@ function copyDay(fromDay, targetDays) {
   commit({ type: "schedule" });
 }
 
-function startNewWeek() {
-  const stats = weekStats(state.weekStart);
+/** Bu haftanın program bloklarındaki (tikli) hedef soruları ders bazında toplar. */
+function buildProgramQuestions() {
+  const programQuestions = {};
+  for (const d of DAYS) {
+    for (const b of (state.schedule[d.key] || [])) {
+      if (!b.done) continue;
+      const q = Math.max(0, Number(b.questionTarget) || 0);
+      if (!q) continue;
+      const key = (b.subject || "Diğer").trim() || "Diğer";
+      const row = programQuestions[key] || (programQuestions[key] = { solved: 0, correct: 0, wrong: 0, blank: 0, unknown: 0 });
+      row.solved += q;
+      const hasInfo = (b.correct !== null && b.correct !== undefined) ||
+                      (b.wrong !== null && b.wrong !== undefined) ||
+                      (b.blank !== null && b.blank !== undefined);
+      if (hasInfo) {
+        const c = Math.max(0, Number(b.correct) || 0);
+        const w = Math.max(0, Number(b.wrong) || 0);
+        const bl = Math.max(0, Number(b.blank) || 0);
+        row.correct += c;
+        row.wrong += w;
+        row.blank += bl;
+        row.unknown += Math.max(0, q - Math.min(q, c + w + bl));
+      } else {
+        row.unknown += q;
+      }
+    }
+  }
+  return programQuestions;
+}
+
+function archiveWeek(weekStart, stats) {
   state.history.unshift({
-    weekStart: state.weekStart,
+    weekStart,
     completedBlocks: stats.completedBlocks,
     totalBlocks: stats.totalBlocks,
     solvedQuestions: stats.solvedQuestions,
+    programQuestions: buildProgramQuestions(),
     xp: stats.weekXp,
     archivedAt: new Date().toISOString()
   });
   state.history = state.history.filter(
     (h, i) => state.history.findIndex((x) => x.weekStart === h.weekStart) === i
   );
-  state.weekStart = addDays(state.weekStart, 7);
+}
+
+function resetBlockChecks() {
   for (const d of DAYS) state.schedule[d.key] = state.schedule[d.key].map((b) => ({ ...b, done: false }));
+}
+
+function startNewWeek() {
+  archiveWeek(state.weekStart, weekStats(state.weekStart));
+  state.weekStart = addDays(state.weekStart, 7);
+  resetBlockChecks();
   commit({ type: "schedule" });
+}
+
+/**
+ * Zamanı geçmiş haftaları otomatik arşivleyip güncel haftaya atlar.
+ * "Sonraki haftaya geç" unutulsa bile uygulama doğru haftada kalır.
+ */
+function autoAdvanceWeek() {
+  const today = toISO();
+  let advanced = false;
+  let guard = 0;
+  while (today > addDays(state.weekStart, 6) && guard++ < 520) {
+    const stats = weekStats(state.weekStart);
+    const hasContent = stats.completedBlocks > 0 || stats.solvedQuestions > 0 ||
+      stats.completedQuestionTarget > 0 || stats.examCount > 0 || stats.weekXp > 0;
+    if (hasContent) archiveWeek(state.weekStart, stats);
+    state.weekStart = addDays(state.weekStart, 7);
+    resetBlockChecks();
+    advanced = true;
+  }
+  if (advanced) commit({ type: "schedule" });
+  return advanced;
 }
 
 /* ------------------------- Geçmiş hafta arşivi ------------------------- */
@@ -785,6 +912,56 @@ function goalStatus() {
     netReached: goal.targetNet > 0 && stats.lastNet >= goal.targetNet,
     rankReached: goal.targetRank > 0 && stats.lastRank > 0 && stats.lastRank <= goal.targetRank
   };
+}
+
+function setGoals(patch) {
+  const g = state.settings.goals;
+  for (const key of ["first", "second"]) {
+    const src = patch && patch[key];
+    if (!src) continue;
+    if (typeof src.label !== "undefined") g[key].label = (src.label || "").trim();
+    if (typeof src.targetNet !== "undefined") g[key].targetNet = Math.max(0, Number(src.targetNet) || 0);
+    if (typeof src.targetRank !== "undefined") g[key].targetRank = Math.max(0, Number(src.targetRank) || 0);
+  }
+  commit({ type: "goal" });
+}
+
+function examsForScope(scope) {
+  if (!scope) return state.exams.slice();
+  if (scope === "AYT") return state.exams.filter((e) => /^AYT/i.test(e.type || "") || e.type === "AYT");
+  return state.exams.filter((e) => e.type === scope);
+}
+
+/** İki hedef (TYT/AYT ya da Maarif 1./2. Aşama) için durumları döndürür. */
+function goalStatuses() {
+  const isMaarif = state.settings.curriculumSystem === "maarif" || state.settings.blockSystem === "maarif";
+  const defs = [
+    { key: "first", scope: "TYT", display: isMaarif ? "Maarif 1. Aşama" : "TYT" },
+    { key: "second", scope: "AYT", display: isMaarif ? "Maarif 2. Aşama" : "AYT" }
+  ];
+  const clamp = (n) => Math.max(0, Math.min(100, Math.round(n)));
+  return defs.map((def) => {
+    const goal = state.settings.goals[def.key] || { label: "", targetNet: 0, targetRank: 0 };
+    const list = examsForScope(def.scope).sort((a, b) => (a.date < b.date ? -1 : 1));
+    const nets = list.map((e) => examNet(e).net);
+    const last = list[list.length - 1];
+    const ranks = list.filter((e) => Number(e.rank) > 0).map((e) => Number(e.rank));
+    const lastNet = last ? examNet(last).net : 0;
+    const lastRank = last && Number(last.rank) > 0 ? Number(last.rank) : (ranks.length ? ranks[ranks.length - 1] : 0);
+    const avgNet = nets.length ? Math.round((nets.reduce((a, n) => a + n, 0) / nets.length) * 100) / 100 : 0;
+    const avgRank = ranks.length ? Math.round(ranks.reduce((a, r) => a + r, 0) / ranks.length) : 0;
+    const netPct = goal.targetNet ? clamp((lastNet / goal.targetNet) * 100) : 0;
+    const rankPct = goal.targetRank && lastRank ? clamp((goal.targetRank / lastRank) * 100) : 0;
+    return {
+      key: def.key, scope: def.scope, display: def.display,
+      label: goal.label || "", targetNet: goal.targetNet || 0, targetRank: goal.targetRank || 0,
+      count: list.length, lastNet, avgNet, lastRank, avgRank, netPct, rankPct,
+      netGap: Math.round(((goal.targetNet || 0) - lastNet) * 100) / 100,
+      rankGap: lastRank && goal.targetRank ? lastRank - goal.targetRank : 0,
+      netReached: goal.targetNet > 0 && lastNet >= goal.targetNet,
+      rankReached: goal.targetRank > 0 && lastRank > 0 && lastRank <= goal.targetRank
+    };
+  });
 }
 
 /* ------------------------- Görevler (quest) ------------------------- */
@@ -1223,8 +1400,114 @@ function weekStats(weekStart = state.weekStart) {
   };
 }
 
+/** Program (blok) formunda girilen hedef soru sayıları. "solved" = tikli bloklar. */
+function programQuestionStats() {
+  let solved = 0, planned = 0, correct = 0, wrong = 0, blank = 0, unknown = 0, noInfoBlocks = 0;
+  const bySubject = {};
+  const ensure = (key) => (bySubject[key] || (bySubject[key] = { solved: 0, correct: 0, wrong: 0, blank: 0, unknown: 0 }));
+  const hasInfoOf = (b) => (b.correct !== null && b.correct !== undefined) ||
+                            (b.wrong !== null && b.wrong !== undefined) ||
+                            (b.blank !== null && b.blank !== undefined);
+
+  // Bu haftanın blokları (yalnızca tamamlananlar "çözüldü" sayılır)
+  for (const d of DAYS) {
+    for (const b of (state.schedule[d.key] || [])) {
+      const q = Math.max(0, Number(b.questionTarget) || 0);
+      if (!q) continue;
+      planned += q;
+      if (!b.done) continue;
+      const key = (b.subject || "Diğer").trim() || "Diğer";
+      const row = ensure(key);
+      row.solved += q;
+      solved += q;
+      if (hasInfoOf(b)) {
+        const c = Math.max(0, Number(b.correct) || 0);
+        const w = Math.max(0, Number(b.wrong) || 0);
+        const bl = Math.max(0, Number(b.blank) || 0);
+        row.correct += c;
+        row.wrong += w;
+        row.blank += bl;
+        correct += c;
+        wrong += w;
+        blank += bl;
+        const u = Math.max(0, q - Math.min(q, c + w + bl));
+        row.unknown += u;
+        unknown += u;
+      } else {
+        row.unknown += q;
+        unknown += q;
+        noInfoBlocks += 1;
+      }
+    }
+  }
+
+  // Arşivlenmiş haftalar
+  for (const h of state.history) {
+    const pq = h.programQuestions;
+    if (!pq || typeof pq !== "object") continue;
+    for (const k of Object.keys(pq)) {
+      const raw = pq[k];
+      const key = (k || "Diğer").trim() || "Diğer";
+      const row = ensure(key);
+      if (typeof raw === "number") {
+        const v = Math.max(0, raw);
+        if (!v) continue;
+        row.solved += v; row.unknown += v;
+        solved += v; unknown += v;
+      } else if (raw && typeof raw === "object") {
+        const sv = Math.max(0, Number(raw.solved) || 0);
+        if (!sv) continue;
+        const c = Math.max(0, Number(raw.correct) || 0);
+        const w = Math.max(0, Number(raw.wrong) || 0);
+        const bl = Math.max(0, Number(raw.blank) || 0);
+        const u = raw.unknown !== undefined ? Math.max(0, Number(raw.unknown) || 0) : Math.max(0, sv - c - w - bl);
+        row.solved += sv; row.correct += c; row.wrong += w; row.blank += bl; row.unknown += u;
+        solved += sv; correct += c; wrong += w; blank += bl; unknown += u;
+      }
+    }
+  }
+
+  return { solved, planned, correct, wrong, blank, unknown, noInfoBlocks, bySubject };
+}
+
+/** Program bloklarındaki konular (bu hafta). Sonuçlar yalnızca tamamlanan bloklardan gelir. */
+function programTopicStats() {
+  const map = {};
+  for (const d of DAYS) {
+    for (const b of (state.schedule[d.key] || [])) {
+      const topic = (b.topic || "").trim();
+      if (!topic) continue;
+      const subject = (b.subject || "Diğer").trim() || "Diğer";
+      const key = subject + "||" + topic;
+      const row = map[key] || (map[key] = {
+        subject, topic, blocks: 0, doneBlocks: 0,
+        solved: 0, correct: 0, wrong: 0, blank: 0, unknown: 0
+      });
+      row.blocks += 1;
+      if (!b.done) continue;
+      row.doneBlocks += 1;
+      const q = Math.max(0, Number(b.questionTarget) || 0);
+      row.solved += q;
+      const hasInfo = (b.correct !== null && b.correct !== undefined) ||
+                      (b.wrong !== null && b.wrong !== undefined) ||
+                      (b.blank !== null && b.blank !== undefined);
+      if (hasInfo) {
+        const c = Math.max(0, Number(b.correct) || 0);
+        const w = Math.max(0, Number(b.wrong) || 0);
+        const bl = Math.max(0, Number(b.blank) || 0);
+        row.correct += c; row.wrong += w; row.blank += bl;
+        row.unknown += Math.max(0, q - Math.min(q, c + w + bl));
+      } else if (q > 0) {
+        row.unknown += q;
+      }
+    }
+  }
+  return Object.values(map).sort((a, b) => a.subject.localeCompare(b.subject, "tr") || b.solved - a.solved);
+}
+
+/** Tüm zamanlar: hem Soru sekmesi kayıtları hem Program bloklarındaki sorular. */
 function totalSolved() {
-  return state.questions.reduce((a, q) => a + q.solved, 0);
+  return state.questions.reduce((a, q) => a + q.solved, 0) + programQuestionStats().solved;
 }
 
 function questionStatsBySubject() {
@@ -1337,19 +1620,19 @@ export const store = {
 
   subscribe,
 
-  addBlock, updateBlock, removeBlock, moveBlock, toggleBlock,
-  clearWeek, copyDay, startNewWeek, dayStats, weekStats,
+  addBlock, updateBlock, removeBlock, moveBlock, toggleBlock, setBlockResult, setBlockTopicPrefs,
+  clearWeek, copyDay, startNewWeek, autoAdvanceWeek, dayStats, weekStats,
 
   updateHistory, removeHistory, clearHistory,
 
-  addQuestion, updateQuestion, removeQuestion, questionStatsBySubject, totalSolved,
+  addQuestion, updateQuestion, removeQuestion, questionStatsBySubject, programQuestionStats, programTopicStats, totalSolved,
 
   addTopic, updateTopic, removeTopic, pendingTopics,
 
   addNote, updateNote, removeNote,
 
   addExam, updateExam, removeExam, examNet, examStats, examSubjectTotals, examWrongTopics,
-  setGoal, goalStatus,
+  setGoal, goalStatus, setGoals, goalStatuses,
 
   seedCurriculum, ensureCurriculum, addCurriculumTopic, updateCurriculumTopic,
   removeCurriculumTopic, curriculumProgress, curriculumBySubject, curriculumGrades, setCurriculumSystem,

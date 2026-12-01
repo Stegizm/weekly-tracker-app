@@ -9,88 +9,97 @@ import { questsHTML } from "./quests.js";
 
 /* ------------------------- Hedef ------------------------- */
 
+function goalLines(st) {
+  const line = (label, target, current, gap, reached, pct, isRank) => {
+    if (!(target > 0)) return "";
+    const cur = current ? (isRank ? current.toLocaleString("tr-TR") : current) : "—";
+    const tgt = isRank ? target.toLocaleString("tr-TR") : target;
+    const status = reached
+      ? `<span class="goal-ok">${isRank ? "Sıralama hedefine ulaşıldı 🏅" : "Hedefe ulaşıldı 🎯"}</span>`
+      : `<span class="goal-gap">${isRank
+          ? (current ? `${Math.abs(gap).toLocaleString("tr-TR")} sıra kaldı` : "Denemeye sıralama gir")
+          : `${Math.abs(gap)} net kaldı`}</span>`;
+    return `
+      <div class="goal-row">
+        <div class="goal-row__top">
+          <span>${label} <strong>${cur}</strong> / ${tgt}</span>
+          ${status}
+        </div>
+        <div class="goal-bar${isRank ? " goal-bar--rank" : ""}"><span style="width:${pct}%"></span></div>
+      </div>`;
+  };
+  const has = st.targetNet > 0 || st.targetRank > 0;
+  return `
+    <div class="goal-row">
+      <div class="goal-row__top">
+        <span><strong>${esc(st.display)}</strong>${st.label ? " • " + esc(st.label) : ""}</span>
+        <span class="goal-gap">${st.count} deneme</span>
+      </div>
+    </div>
+    ${has ? "" : `<p class="goal__empty">${esc(st.display)} için henüz hedef yok. “Hedefi Düzenle” ile ekle.</p>`}
+    ${line("Net Hedefi", st.targetNet, st.lastNet, st.netGap, st.netReached, st.netPct, false)}
+    ${line("Sıralama Hedefi", st.targetRank, st.lastRank, st.rankGap, st.rankReached, st.rankPct, true)}
+    ${has
+      ? `<p class="goal__hint">Son net: <strong>${st.lastNet}</strong> • Ort. net: <strong>${st.avgNet}</strong>${st.lastRank ? ` • Son sıra: <strong>${st.lastRank.toLocaleString("tr-TR")}</strong>` : ""}${st.avgRank ? ` • Ort. sıra: <strong>${st.avgRank.toLocaleString("tr-TR")}</strong>` : ""}</p>`
+      : ""}`;
+}
+
 function renderGoal() {
   const wrap = $("#goalCard");
   if (!wrap) return;
-  const g = store.goalStatus();
-  const goal = g.goal;
-  const hasGoal = goal.targetNet > 0 || goal.targetRank > 0;
-  const typeLabel = goal.examType || "Tüm denemeler";
-
-  const netBlock = goal.targetNet > 0 ? `
-    <div class="goal-row">
-      <div class="goal-row__top">
-        <span>Net Hedefi <strong>${g.lastNet}</strong> / ${goal.targetNet}</span>
-        <span class="${g.netReached ? "goal-ok" : "goal-gap"}">${g.netReached ? "Hedefe ulaşıldı 🎯" : `${Math.abs(g.netGap)} net kaldı`}</span>
-      </div>
-      <div class="goal-bar"><span style="width:${g.netPct}%"></span></div>
-    </div>` : "";
-
-  const rankBlock = goal.targetRank > 0 ? `
-    <div class="goal-row">
-      <div class="goal-row__top">
-        <span>Sıralama Hedefi <strong>${g.lastRank ? g.lastRank.toLocaleString("tr-TR") : "—"}</strong> / ${goal.targetRank.toLocaleString("tr-TR")}</span>
-        <span class="${g.rankReached ? "goal-ok" : "goal-gap"}">${g.rankReached ? "Hedefe ulaşıldı 🏅" : (g.lastRank ? `${g.rankGap.toLocaleString("tr-TR")} sıra kaldı` : "Denemeye sıralama gir")}</span>
-      </div>
-      <div class="goal-bar goal-bar--rank"><span style="width:${g.rankPct}%"></span></div>
-    </div>` : "";
-
+  const statuses = store.goalStatuses();
+  const isMaarif = statuses[0].display !== "TYT";
   wrap.innerHTML = `
     <div class="goal">
       <div class="goal__head">
         <div>
           <h2>Hedefim</h2>
-          <p class="goal__sub">${esc(typeLabel)}${goal.label ? " • " + esc(goal.label) : ""}</p>
+          <p class="goal__sub">${isMaarif ? "Maarif 1. ve 2. Aşama" : "TYT ve AYT"}</p>
         </div>
         <button class="btn btn--sm" id="btnEditGoal" type="button">Hedefi Düzenle</button>
       </div>
-      ${hasGoal
-        ? `${netBlock}${rankBlock}
-           <p class="goal__hint">Ortalama net: <strong>${g.avgNet}</strong>${g.avgRank ? ` • Ort. sıra: <strong>${g.avgRank.toLocaleString("tr-TR")}</strong>` : ""} • ${g.count} deneme</p>`
-        : `<p class="goal__empty">Henüz hedef belirlemedin. Net/sıralama hedefi koyup gelişimini takip et.</p>`}
+      ${statuses.map(goalLines).join("")}
     </div>`;
-
   $("#btnEditGoal")?.addEventListener("click", openGoalModal);
 }
 
 function openGoalModal() {
-  const g = store.state.settings.goal;
-  const typeOptions = [`<option value="">Tüm denemeler</option>`]
-    .concat(Object.keys(store.EXAM_TYPES).map((t) =>
-      `<option value="${esc(t)}" ${g.examType === t ? "selected" : ""}>${esc(t)}</option>`))
-    .join("");
+  const statuses = store.goalStatuses();
+  const goals = store.state.settings.goals;
+  const block = (st, idx) => `
+    <h3 class="goal-form__title">${esc(st.display)}</h3>
+    <div class="field">
+      <label for="g${idx}Label">Hedef Bölüm / Üniversite (opsiyonel)</label>
+      <input id="g${idx}Label" type="text" value="${esc(goals[st.key].label || "")}" placeholder="örn. Bilgisayar Mühendisliği" />
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label for="g${idx}Net">Hedef Net</label>
+        <input id="g${idx}Net" type="number" min="0" step="0.25" value="${goals[st.key].targetNet || ""}" placeholder="örn. 90" />
+      </div>
+      <div class="field">
+        <label for="g${idx}Rank">Hedef Sıralama</label>
+        <input id="g${idx}Rank" type="number" min="0" value="${goals[st.key].targetRank || ""}" placeholder="örn. 5000" />
+      </div>
+    </div>`;
 
   openModal({
     title: "Hedef Belirle",
     bodyHTML: `
-      <div class="field">
-        <label for="gLabel">Hedef Bölüm / Üniversite (opsiyonel)</label>
-        <input id="gLabel" type="text" value="${esc(g.label || "")}" placeholder="örn. Bilgisayar Mühendisliği" />
-      </div>
-      <div class="field">
-        <label for="gType">Deneme Türü</label>
-        <select id="gType">${typeOptions}</select>
-      </div>
-      <div class="grid-2">
-        <div class="field">
-          <label for="gNet">Hedef Net</label>
-          <input id="gNet" type="number" min="0" step="0.25" value="${g.targetNet || ""}" placeholder="örn. 90" />
-        </div>
-        <div class="field">
-          <label for="gRank">Hedef Sıralama</label>
-          <input id="gRank" type="number" min="0" value="${g.targetRank || ""}" placeholder="örn. 5000" />
-        </div>
-      </div>`,
+      <p class="view__sub">${esc(statuses[0].display)} ve ${esc(statuses[1].display)} için net ve sıralama hedeflerini ayrı ayrı gir.</p>
+      ${block(statuses[0], 1)}
+      <hr class="divider" />
+      ${block(statuses[1], 2)}`,
     confirmText: "Kaydet",
     onConfirm() {
       const body = modalBody();
-      store.setGoal({
-        label: /** @type {HTMLInputElement} */ (body.querySelector("#gLabel")).value,
-        examType: /** @type {HTMLSelectElement} */ (body.querySelector("#gType")).value,
-        targetNet: Number(/** @type {HTMLInputElement} */ (body.querySelector("#gNet")).value) || 0,
-        targetRank: Number(/** @type {HTMLInputElement} */ (body.querySelector("#gRank")).value) || 0
+      const read = (idx) => ({
+        label: /** @type {HTMLInputElement} */ (body.querySelector("#g" + idx + "Label")).value,
+        targetNet: Number(/** @type {HTMLInputElement} */ (body.querySelector("#g" + idx + "Net")).value) || 0,
+        targetRank: Number(/** @type {HTMLInputElement} */ (body.querySelector("#g" + idx + "Rank")).value) || 0
       });
-      toast("Hedef kaydedildi.", "success");
+      store.setGoals({ first: read(1), second: read(2) });
+      toast("Hedefler kaydedildi.", "success");
       return true;
     }
   });
@@ -101,20 +110,38 @@ function openGoalModal() {
 function renderSubjectAnalysis() {
   const wrap = $("#subjectAnalysis");
   if (!wrap) return;
-  const by = store.questionStatsBySubject();
-  const rows = Object.entries(by)
-    .map(([subject, v]) => ({
-      subject,
-      correct: v.correct,
-      wrong: v.wrong,
-      solved: v.solved,
-      rate: v.solved ? Math.round((v.correct / v.solved) * 100) : 0
-    }))
-    .filter((r) => r.correct + r.wrong > 0)
+
+  const records = store.questionStatsBySubject();
+  const program = store.programQuestionStats();
+
+  // Ders bazında birleşik: Soru kayıtları + Program blokları
+  const subjectMap = {};
+  const ensure = (s) => (subjectMap[s] || (subjectMap[s] = { solved: 0, correct: 0, wrong: 0, blank: 0, unknown: 0 }));
+  Object.entries(records).forEach(([s, v]) => {
+    const r = ensure(s);
+    r.solved += v.solved; r.correct += v.correct; r.wrong += v.wrong;
+    r.blank += Math.max(0, v.solved - v.correct - v.wrong);
+  });
+  Object.entries(program.bySubject).forEach(([s, v]) => {
+    const r = ensure(s);
+    r.solved += v.solved; r.correct += v.correct; r.wrong += v.wrong; r.blank += v.blank; r.unknown += v.unknown;
+  });
+
+  const rows = Object.entries(subjectMap)
+    .map(([subject, v]) => {
+      const answered = v.correct + v.wrong + v.blank;
+      return {
+        subject, ...v, answered,
+        rate: answered ? Math.round((v.correct / answered) * 100) : 0,
+        wrongRate: answered ? Math.round((v.wrong / answered) * 100) : 0,
+        blankRate: answered ? Math.round((v.blank / answered) * 100) : 0
+      };
+    })
+    .filter((r) => r.answered > 0 || r.unknown > 0)
     .sort((a, b) => a.rate - b.rate);
 
   if (rows.length === 0) {
-    wrap.innerHTML = `<div class="chart-empty">Doğru/yanlış analizi için soru kaydı gir.</div>`;
+    wrap.innerHTML = `<div class="chart-empty">Analiz için “Soru” kaydı ya da “Program” bloğunda doğru/yanlış/boş gir.</div>`;
     return;
   }
 
@@ -123,26 +150,66 @@ function renderSubjectAnalysis() {
       label: r.subject,
       parts: [
         { value: r.correct, color: "#34D399" },
-        { value: r.wrong, color: "#EF4444" }
+        { value: r.wrong, color: "#EF4444" },
+        { value: r.blank, color: "#FBBF24" },
+        { value: r.unknown, color: "#CBD5E1" }
       ]
     })),
-    { height: 210 }
+    { height: 220 }
   );
 
-  const weak = rows.filter((r) => r.solved >= 10 && r.rate < 65);
+  const weak = rows.filter((r) => r.answered >= 10 && r.rate < 65);
   const insight = weak.length
     ? `<p class="insight insight--warn">⚡ Öncelik ver: ${weak.map((r) => `${esc(r.subject)} (%${r.rate})`).join(", ")}</p>`
     : `<p class="insight insight--ok">✅ Genel başarın iyi görünüyor. Böyle devam!</p>`;
 
-  const legend = `<div class="legend"><span><i style="background:#34D399"></i>Doğru</span><span><i style="background:#EF4444"></i>Yanlış</span></div>`;
+  const legend = `<div class="legend">
+    <span><i style="background:#34D399"></i>Doğru</span>
+    <span><i style="background:#EF4444"></i>Yanlış</span>
+    <span><i style="background:#FBBF24"></i>Boş</span>
+    <span><i style="background:#CBD5E1"></i>Bilgi yok</span>
+  </div>`;
 
-  wrap.innerHTML = `${legend}${chart}${insight}
-    <div class="rate-list">${rows.map((r) => `
-      <div class="rate-row">
-        <span class="rate-row__name">${esc(r.subject)}</span>
-        <span class="rate-row__bar"><i style="width:${r.rate}%; background:${r.rate < 65 ? "#EF4444" : r.rate < 80 ? "#FBBF24" : "#34D399"}"></i></span>
-        <span class="rate-row__val">%${r.rate}</span>
-      </div>`).join("")}</div>`;
+  // Program'da yazılan konular (ders bazında)
+  const topics = store.programTopicStats();
+  const topicsBySubject = {};
+  topics.forEach((t) => { (topicsBySubject[t.subject] || (topicsBySubject[t.subject] = [])).push(t); });
+
+  const rowsHTML = rows.map((r) => {
+    const denom = Math.max(1, r.answered);
+    const cw = (r.correct / denom) * 100;
+    const ww = (r.wrong / denom) * 100;
+    const bw = (r.blank / denom) * 100;
+    const topicChips = (topicsBySubject[r.subject] || []).map((t) => {
+      const tHas = t.correct + t.wrong + t.blank > 0;
+      const label = tHas
+        ? `${esc(t.topic)} · D${t.correct} Y${t.wrong} B${t.blank}`
+        : `${esc(t.topic)}${t.doneBlocks ? "" : " · planlandı"}`;
+      return `<span class="topic-chip">${label}</span>`;
+    }).join("");
+    return `
+      <div class="subj-analysis">
+        <div class="subj-analysis__top">
+          <span class="subj-analysis__name">${esc(r.subject)}</span>
+          <span class="subj-analysis__rate">%${r.rate} doğru</span>
+        </div>
+        <div class="subj-analysis__bar" role="img" aria-label="Doğru ${r.correct}, yanlış ${r.wrong}, boş ${r.blank}">
+          <span style="width:${cw}%;background:#34D399"></span>
+          <span style="width:${ww}%;background:#EF4444"></span>
+          <span style="width:${bw}%;background:#FBBF24"></span>
+        </div>
+        <div class="subj-analysis__counts">
+          <span class="pill pill--ok">Doğru ${r.correct}</span>
+          <span class="pill pill--bad">Yanlış ${r.wrong}</span>
+          <span class="pill pill--mid">Boş ${r.blank}</span>
+          ${r.unknown > 0 ? `<span class="pill pill--low">Bilgi yok ${r.unknown}</span>` : ""}
+          <span class="subj-analysis__pct">%${r.wrongRate} yanlış • %${r.blankRate} boş</span>
+        </div>
+        ${topicChips ? `<div class="topic-chips">${topicChips}</div>` : ""}
+      </div>`;
+  }).join("");
+
+  wrap.innerHTML = `${legend}${chart}${insight}<div class="subj-analysis-list">${rowsHTML}</div>`;
 }
 
 /* ------------------------- Hafif mod ------------------------- */
@@ -267,6 +334,130 @@ function renderCards() {
       <div class="stat__value">${pending}</div>
       <div class="stat__hint">Toplam ${store.state.topics.length} konu kaydı</div>
     </div>`;
+}
+
+/* ------------------------- Toplam Soru Özeti ------------------------- */
+
+const TQ_PALETTE = [
+  ["#8B5CF6", "#F472B6"],
+  ["#34D399", "#8B5CF6"],
+  ["#FBBF24", "#F472B6"],
+  ["#38BDF8", "#34D399"],
+  ["#F472B6", "#FBBF24"],
+  ["#EF4444", "#F472B6"],
+  ["#6366F1", "#38BDF8"],
+  ["#10B981", "#34D399"]
+];
+
+function renderTotalQuestions() {
+  const body = $("#totalQuestionsBody");
+  const badge = $("#tqTotalBadge");
+  if (!body) return;
+
+  const records = store.questionStatsBySubject();      // Soru sekmesi kayıtları
+  const program = store.programQuestionStats();        // Program bloklarındaki sorular + sonuçlar
+
+  const recordsSolved = Object.values(records).reduce((a, v) => a + v.solved, 0);
+  const recordsCorrect = Object.values(records).reduce((a, v) => a + v.correct, 0);
+  const recordsWrong = Object.values(records).reduce((a, v) => a + v.wrong, 0);
+  const recordsBlank = Math.max(0, recordsSolved - recordsCorrect - recordsWrong);
+
+  const programTotal = program.solved;
+  const total = recordsSolved + programTotal;
+
+  const correct = recordsCorrect + program.correct;
+  const wrong = recordsWrong + program.wrong;
+  const blank = recordsBlank + program.blank;
+  const unknown = program.unknown;
+  const answered = correct + wrong + blank;
+  const net = Math.round((correct - wrong / 4) * 100) / 100;
+  const success = answered ? Math.round((correct / answered) * 100) : null;
+
+  if (badge) badge.textContent = `${total} soru`;
+
+  if (!total) {
+    body.innerHTML = `<div class="chart-empty">Henüz soru yok. “Program” sekmesindeki bloklara hedef soru gir ya da “Soru” sekmesinden kayıt ekle; burada toplam ve ders dağılımı oluşur.</div>`;
+    return;
+  }
+
+  // Ders bazında birleşik: çözülen + doğru/yanlış + bilgi yok
+  const subjectMap = {};
+  const subjectRow = (s) => (subjectMap[s] || (subjectMap[s] = { solved: 0, correct: 0, wrong: 0, blank: 0, unknown: 0 }));
+  Object.entries(records).forEach(([s, v]) => {
+    const r = subjectRow(s);
+    r.solved += v.solved; r.correct += v.correct; r.wrong += v.wrong;
+    r.blank += Math.max(0, v.solved - v.correct - v.wrong);
+  });
+  Object.entries(program.bySubject).forEach(([s, v]) => {
+    const r = subjectRow(s);
+    r.solved += v.solved; r.correct += v.correct; r.wrong += v.wrong; r.blank += v.blank; r.unknown += v.unknown;
+  });
+  const rows = Object.entries(subjectMap)
+    .map(([subject, v]) => ({ subject, ...v }))
+    .filter((r) => r.solved > 0)
+    .sort((a, b) => b.solved - a.solved);
+
+  const withPct = rows.map((r, i) => ({
+    ...r,
+    pct: Math.round((r.solved / total) * 100),
+    color: TQ_PALETTE[i % TQ_PALETTE.length]
+  }));
+
+  const stacked = withPct.map((r) =>
+    `<span class="tq-stack__seg" style="width:${(r.solved / total) * 100}%;background:linear-gradient(90deg, ${r.color[0]}, ${r.color[1]})" title="${esc(r.subject)}: ${r.solved} soru (%${r.pct})"></span>`
+  ).join("");
+
+  const legend = withPct.map((r) =>
+    `<span><i style="background:${r.color[0]}"></i>${esc(r.subject)}</span>`
+  ).join("");
+
+  const bars = withPct.map((r) => {
+    const width = Math.max((r.solved / total) * 100, 2);
+    const hasInfo = r.correct + r.wrong + r.blank > 0;
+    const meta = hasInfo
+      ? `Doğru ${r.correct.toLocaleString("tr-TR")} • Yanlış ${r.wrong.toLocaleString("tr-TR")} • Boş ${r.blank.toLocaleString("tr-TR")}` +
+        (r.unknown > 0 ? ` • bilgi yok: ${r.unknown.toLocaleString("tr-TR")}` : "")
+      : "Doğru/yanlış/boş bilgisi yok";
+    return `
+      <div class="subj-bar">
+        <div class="subj-bar__top">
+          <span>${esc(r.subject)}</span>
+          <span>${r.solved.toLocaleString("tr-TR")} soru • %${r.pct}</span>
+        </div>
+        <div class="subj-bar__track">
+          <span style="width:${Math.round(width)}%;background:linear-gradient(90deg, ${r.color[0]}, ${r.color[1]})"></span>
+        </div>
+        <div class="subj-bar__meta ${hasInfo ? "" : "is-muted"}">${meta}</div>
+      </div>`;
+  }).join("");
+
+  const plannedHint = program.planned > program.solved
+    ? `<div class="tq-source-hint">Programda toplam <strong>${program.planned.toLocaleString("tr-TR")}</strong> hedef soru var; blokları tikledikçe çözülene eklenir.</div>`
+    : "";
+
+  body.innerHTML = `
+    <div class="tq-summary">
+      <div class="tq-summary__total">
+        <span class="tq-summary__label">Toplam çözülen</span>
+        <strong class="tq-summary__value">${total.toLocaleString("tr-TR")}</strong>
+        <span class="tq-summary__unit">soru</span>
+      </div>
+      <div class="tq-summary__chips">
+        <span class="pill">📋 Programdan ${programTotal.toLocaleString("tr-TR")}</span>
+        <span class="pill">✏️ Kayıtlardan ${recordsSolved.toLocaleString("tr-TR")}</span>
+        <span class="pill pill--ok">Doğru ${correct.toLocaleString("tr-TR")}</span>
+        <span class="pill pill--bad">Yanlış ${wrong.toLocaleString("tr-TR")}</span>
+        <span class="pill">Boş ${blank.toLocaleString("tr-TR")}</span>
+        <span class="pill">Net ${net.toLocaleString("tr-TR")}</span>
+        <span class="pill">Başarı ${success === null ? "—" : "%" + success}</span>
+        ${unknown > 0 ? `<span class="pill">Bilgi yok: ${unknown.toLocaleString("tr-TR")}</span>` : ""}
+        <span class="pill">${withPct.length} ders</span>
+      </div>
+    </div>
+    <div class="tq-stack" role="img" aria-label="Derslere göre soru dağılımı">${stacked}</div>
+    <div class="legend tq-legend">${legend}</div>
+    <div class="tq-bars">${bars}</div>
+    ${plannedHint}`;
 }
 
 /* ------------------------- Grafikler ------------------------- */
@@ -455,6 +646,7 @@ function render() {
   renderGoal();
   renderLightBanner();
   renderCards();
+  renderTotalQuestions();
   renderCharts();
   renderSubjectAnalysis();
   renderQuests();
