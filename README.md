@@ -1,6 +1,7 @@
 # Weekly Tracker App
+-Special Thanks to Sleepzi!
 
-**YD Studios** tarafından geliştirilen, lise ve üniversite öğrencileri için haftalık çalışma, günlük takip, pano, takvim, soru/deneme analizi ve motivasyon uygulaması. Tamamen istemci taraflı çalışır (localStorage), PWA olarak kurulabilir ve opsiyonel **canlı sınıf ligi** backend'i ile gelir.
+**Obsidion Studios** tarafından geliştirilen, lise ve üniversite öğrencileri için haftalık çalışma, günlük takip, pano, takvim, soru/deneme analizi ve motivasyon uygulaması. Tamamen istemci taraflı çalışır (localStorage), PWA olarak kurulabilir ve opsiyonel **canlı sınıf ligi** backend'i ile gelir.
 
 İki modül tek çatı altında:
 1. **Weekly Tracker (YKS)** — haftalık program, soru, deneme, konu matrisi, rütbe.
