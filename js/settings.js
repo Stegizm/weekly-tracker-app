@@ -5,6 +5,10 @@
 
 import { store } from "./store.js";
 import { $, $$, esc, toast, confirmDialog } from "./ui.js";
+import {
+  signInGoogle, signOutUser, syncNow, pushNow, pullNow, deleteCloudData,
+  onCloudChange, snapshot as cloudSnapshot, statusLabel
+} from "./cloud.js";
 
 const SYS_STACK = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif';
 const JAKARTA = '"Plus Jakarta Sans", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif';
@@ -111,6 +115,80 @@ function saveRanks() {
   toast("Rütbeler güncellendi.", "success");
 }
 
+/* ------------------------- Bulut senkronu ------------------------- */
+
+let cloudSubscribed = false;
+
+function renderCloud() {
+  const wrap = $("#cloudSection");
+  const pill = $("#cloudPill");
+  if (!wrap) return;
+  const s = cloudSnapshot();
+
+  if (pill) {
+    pill.textContent = statusLabel(s.status);
+    pill.className = "badge " + (
+      s.status === "synced" ? "pill--ok" :
+      (s.status === "error" || s.status === "conflict") ? "pill--bad" :
+      s.status === "unconfigured" ? "pill--mid" : "pill--low"
+    );
+  }
+
+  if (!s.configured) {
+    wrap.innerHTML = `<p class="view__sub">Bulut senkronu henüz yapılandırılmadı. <code>js/firebase-config.js</code> içine Firebase web ayarlarını gir; ardından buradan Google ile giriş yapabileceksin.</p>`;
+    return;
+  }
+
+  if (!s.user) {
+    wrap.innerHTML = `
+      <div class="head-actions">
+        <button id="cloudLogin" class="btn btn--primary" type="button">Google ile Giriş Yap</button>
+      </div>
+      <p class="field-hint">Verilerin yalnızca senin Google hesabına bağlı Firestore alanında tutulur; başka kullanıcılar göremez.</p>`;
+    $("#cloudLogin")?.addEventListener("click", () => signInGoogle());
+    return;
+  }
+
+  const when = s.lastSyncedAt ? new Date(s.lastSyncedAt).toLocaleString("tr-TR") : "henüz yok";
+  const who = s.user.name || s.user.email || "Google hesabı";
+  wrap.innerHTML = `
+    <div class="cloud-account">
+      ${s.user.photo
+        ? `<img class="cloud-avatar" src="${esc(s.user.photo)}" alt="" referrerpolicy="no-referrer" />`
+        : `<span class="cloud-avatar cloud-avatar--ph">👤</span>`}
+      <div class="cloud-account__text">
+        <strong>${esc(who)}</strong>
+        <span>${esc(s.user.email || "")}</span>
+        <span class="view__sub">Son senkron: ${esc(when)}${s.dirty ? " · bekleyen değişiklik" : ""}</span>
+      </div>
+    </div>
+    <div class="head-actions">
+      <button id="cloudSync" class="btn btn--primary btn--sm" type="button">Şimdi Senkronize Et</button>
+      <button id="cloudPush" class="btn btn--sm" type="button">Buluta Gönder</button>
+      <button id="cloudPull" class="btn btn--sm" type="button">Buluttan Geri Yükle</button>
+      <button id="cloudSignout" class="btn btn--ghost btn--sm" type="button">Çıkış</button>
+      <button id="cloudDelete" class="btn btn--danger btn--sm" type="button">Bulut verimi sil</button>
+    </div>
+    ${s.status === "error" ? `<p class="field-hint" style="color:var(--red)">Hata: ${esc(s.error || "")}</p>` : ""}`;
+
+  $("#cloudSync")?.addEventListener("click", () => syncNow());
+  $("#cloudPush")?.addEventListener("click", () => pushNow());
+  $("#cloudPull")?.addEventListener("click", async () => {
+    const ok = await confirmDialog("Buluttan geri yükle", "Bu cihazdaki veriler buluttakiyle değiştirilecek. Devam?", false);
+    if (ok) pullNow();
+  });
+  $("#cloudSignout")?.addEventListener("click", () => signOutUser());
+  $("#cloudDelete")?.addEventListener("click", async () => {
+    const ok = await confirmDialog("Bulut verisini sil", "Buluttaki yedek silinecek; cihazındaki veriler kalır. Devam?", true);
+    if (ok) deleteCloudData();
+  });
+}
+
+function wireCloud() {
+  if (!cloudSubscribed) { onCloudChange(renderCloud); cloudSubscribed = true; }
+  renderCloud();
+}
+
 /* ------------------------- Başlat ------------------------- */
 
 export function initSettings() {
@@ -120,6 +198,7 @@ export function initSettings() {
   renderAutoBackup();
   renderSubjects();
   renderRanks();
+  wireCloud();
 
   $("#fontSelect")?.addEventListener("change", (e) => {
     const v = /** @type {HTMLSelectElement} */ (e.target).value;
@@ -171,4 +250,5 @@ export function refreshSettings() {
   renderAutoBackup();
   renderSubjects();
   renderRanks();
+  renderCloud();
 }

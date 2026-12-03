@@ -14,6 +14,7 @@ import { initCurriculum, refreshCurriculum } from "./curriculum.js";
 import { initResources, refreshResources } from "./resources.js";
 import { initLeague, refreshLeague, enterLeague } from "./league.js";
 import { initSettings, refreshSettings, applyFont } from "./settings.js";
+import { initCloud, notifyLocalChange } from "./cloud.js";
 import { evaluateQuests } from "./quests.js";
 
 const PRIMARY = ["schedule", "pomodoro", "questions", "exams", "dashboard", "daha"];
@@ -230,7 +231,10 @@ function boot() {
   safe("rank", renderRankChip);
   safe("countdown", renderCountdown);
 
+  safe("cloud", () => { initCloud(); });
+
   store.subscribe(handleChange);
+  store.subscribe(() => notifyLocalChange());
 
   let granted = [];
   try { granted = evaluateQuests(); } catch (e) {}

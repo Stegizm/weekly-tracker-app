@@ -1554,6 +1554,41 @@ function exportData() {
   };
 }
 
+/* ------------------------- Bulut senkronu ------------------------- */
+
+/** Cihaza özel (senkronlanmayan) ayar anahtarları. */
+const LOCAL_ONLY_SETTINGS = ["font", "autoBackup"];
+
+/** Buluta yazılacak durum kopyası (cihaz ayarları hariç). */
+function getSyncSnapshot() {
+  const snap = JSON.parse(JSON.stringify(state));
+  if (snap.settings) for (const k of LOCAL_ONLY_SETTINGS) delete snap.settings[k];
+  return snap;
+}
+
+/** Buluttan gelen durumu uygular; yerel cihaz ayarlarını korur. */
+function applySyncSnapshot(obj) {
+  if (!obj || typeof obj !== "object") return false;
+  const local = state.settings || {};
+  const incoming = normalize(obj);
+  incoming.settings.font = local.font;
+  incoming.settings.autoBackup = local.autoBackup;
+  state = incoming;
+  commit({ type: "cloud" });
+  return true;
+}
+
+/** Bu cihazda kayda değer veri var mı? (ilk giriş kararı için) */
+function hasLocalData() {
+  const hasSchedule = Object.keys(state.schedule || {}).some((d) => (state.schedule[d] || []).length);
+  return Boolean(
+    state.questions.length || state.topics.length || state.noteCards.length ||
+    state.exams.length || state.resources.length || state.history.length ||
+    state.activityDates.length || state.xp ||
+    Object.keys(state.daily || {}).length || hasSchedule
+  );
+}
+
 function downloadJSON(filename) {
   const data = JSON.stringify(exportData(), null, 2);
   const blob = new Blob([data], { type: "application/json" });
@@ -1658,7 +1693,7 @@ export const store = {
   },
   streak,
 
-  exportData, downloadJSON, importData,
+  exportData, downloadJSON, importData, getSyncSnapshot, applySyncSnapshot, hasLocalData,
 
   _reset() { state = defaultState(); commit({ type: "reset" }); }
 };
