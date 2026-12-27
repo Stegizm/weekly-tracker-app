@@ -85,7 +85,7 @@ function click(e) {
 
 export function openAuth() {
   openModal({
-    title: "Giriş yap",
+    title: "Giriş yap veya hesap oluştur",
     bodyHTML: `<div id="authBox" class="auth-box"></div>`,
     confirmText: "Kapat",
     hideCancel: true
