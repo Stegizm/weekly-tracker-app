@@ -7,7 +7,7 @@
    ========================================================= */
 
 import { store } from "./store.js";
-import { $, $$, esc, toast } from "./ui.js";
+import { $, $$, esc, openModal, toast } from "./ui.js";
 import {
   BLOCK_KINDS, FIELDS, FIXED_KINDS, PLANNER_DEFAULTS, normalizeProfile, subjectsForField
 } from "./planner.js";
@@ -108,7 +108,7 @@ const STEPS = [
           <small class="field-hint">Seçmezsen yalnızca TYT dersleri planlanır.</small>
         </div>
         ${field("onbSystem", "Müfredat", select("onbSystem", "curriculumSystem", Object.entries(store.CURRICULUM_SYSTEMS).map(([k, v]) => [k, v.label]), draft.curriculumSystem), "Konu önerileri bu listeden gelir.")}
-        ${cloud.configured && !cloud.user ? `<p class="field-hint">Başka cihazda verin mi var? <button type="button" class="btn btn--ghost btn--sm" data-act="login">Giriş Yap</button></p>` : ""}`;
+        ${cloud.configured && !cloud.user ? `<p class="field-hint">Zaten hesabın var mı? <button type="button" class="btn btn--ghost btn--sm" data-act="login">Giriş Yap</button></p>` : ""}`;
     }
   },
   {
@@ -375,11 +375,27 @@ function later() {
 }
 
 function finish() {
-  const d = draft, result = plan;
+  const d = draft, result = plan, first = !store.state.onboardingCompleted;
   close();
   store.saveOnboarding(d, result);
   toast("Haftalık programın hazır!", "success");
   $("#btnRegenerate")?.focus();
+  if (first) offerAccount();
+}
+
+/** İlk kurulumdan sonra bir kez; program bu noktada zaten kaydedilmiştir. */
+async function offerAccount() {
+  const cloud = cloudSnapshot();
+  if (!cloud.configured || cloud.user) return;
+  const answer = openModal({
+    title: "Programın hazır! Kaybolmasın",
+    bodyHTML: `<p>Hesap oluşturursan programın ve ilerlemen yedeklenir, telefonunda ve bilgisayarında aynı görünür.</p>
+      <p class="field-hint">Şimdi istemezsen program bu cihazda kalır. Sonra Ayarlar → Bulut Senkronu'ndan açabilirsin.</p>`,
+    confirmText: "Hesap Oluştur / Giriş Yap",
+    cancelText: "Şimdi değil"
+  });
+  /** @type {HTMLElement|null} */ ($("#modalFoot .btn--primary"))?.focus();
+  if (await answer) openAuth();
 }
 
 export function openOnboarding() {
