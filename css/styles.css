@@ -1126,6 +1126,12 @@ select { cursor: pointer; }
 .block.is-drop-after { box-shadow: 0 5px 0 var(--accent); }
 .day-tab.is-drop { background: var(--mint); color: var(--ink); }
 
+.auth-box, .auth-form { display: grid; gap: 12px; }
+.auth-box .divider { margin: 0; width: 100%; }
+.auth-box .quick-picks { margin-top: 0; }
+.auth-error:empty { display: none; }
+.auth-error { color: var(--accent-deep); font-weight: 700; }
+
 .onb { z-index: 70; }
 .onb .modal__panel { width: min(680px, 100%); }
 .onb .modal__head { gap: 12px; }

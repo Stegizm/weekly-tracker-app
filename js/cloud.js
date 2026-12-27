@@ -1,5 +1,5 @@
 /* =========================================================
-   cloud.js — Google ile giriş + Firestore bulut senkronu
+   cloud.js — Hesap (Google, e-posta, telefon) + Firestore bulut senkronu
    =========================================================
    - Çevrimdışı öncelikli: localStorage ana kaynak, bulut yedek/senkron.
    - Yalnız ilerleme verisi senkronlanır; görünüm ayarları cihazda kalır.
@@ -20,7 +20,7 @@ const SCHEMA = 3; // store.js SCHEMA_VERSION ile aynı
 
 const state = {
   status: "idle",          // idle|unconfigured|signedout|loading|syncing|synced|offline|error|conflict
-  user: null,              // { uid, email, name, photo }
+  user: null,              // { uid, email, phone, name, photo }
   lastRev: null,
   dirty: false,
   applyingRemote: false,
@@ -102,6 +102,7 @@ async function loadFirebase() {
   ]);
   const app = A.initializeApp(FIREBASE_CONFIG);
   const auth = Auth.getAuth(app);
+  auth.languageCode = "tr"; // SMS ve e-posta dili
   try { await Auth.setPersistence(auth, Auth.browserLocalPersistence); } catch (e) { /* yoksay */ }
 
   let db;
@@ -148,7 +149,7 @@ async function handleUser(user) {
     emit();
     return;
   }
-  state.user = { uid: user.uid, email: user.email || "", name: user.displayName || "", photo: user.photoURL || "" };
+  state.user = { uid: user.uid, email: user.email || "", phone: user.phoneNumber || "", name: user.displayName || "", photo: user.photoURL || "" };
   const meta = getSyncMeta(user.uid);
   state.lastRev = meta.lastRev ?? null;
   state.lastSyncedAt = meta.lastSyncedAt || null;
@@ -157,28 +158,89 @@ async function handleUser(user) {
 
 /* ------------------------- Giriş / çıkış ------------------------- */
 
+const AUTH_ERRORS = {
+  "auth/invalid-credential": "E-posta veya şifre hatalı.",
+  "auth/wrong-password": "E-posta veya şifre hatalı.",
+  "auth/user-not-found": "E-posta veya şifre hatalı.",
+  "auth/invalid-email": "E-posta adresi geçersiz.",
+  "auth/email-already-in-use": "Bu e-postayla zaten bir hesap var. Giriş yapmayı dene.",
+  "auth/weak-password": "Şifre en az 6 karakter olmalı.",
+  "auth/password-does-not-meet-requirements": "Şifre güvenlik koşullarını karşılamıyor.",
+  "auth/user-disabled": "Bu hesap devre dışı bırakılmış.",
+  "auth/too-many-requests": "Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.",
+  "auth/quota-exceeded": "SMS sınırı doldu. Başka bir yöntemle giriş yap.",
+  "auth/billing-not-enabled": "Telefonla giriş henüz etkin değil. Başka bir yöntemle giriş yap.",
+  "auth/operation-not-allowed": "Bu giriş yöntemi henüz etkin değil.",
+  "auth/unauthorized-domain": "Bu site adresine henüz giriş izni verilmemiş.",
+  "auth/invalid-phone-number": "Telefon numarası geçersiz.",
+  "auth/invalid-verification-code": "SMS kodu hatalı.",
+  "auth/code-expired": "Kodun süresi doldu. Yeni kod iste.",
+  "auth/captcha-check-failed": "Güvenlik doğrulaması başarısız. Tekrar dene.",
+  "auth/account-exists-with-different-credential": "Bu e-posta başka bir giriş yöntemiyle kayıtlı.",
+  "auth/network-request-failed": "Bağlantı kurulamadı. İnternetini kontrol et."
+};
+export function authErrorText(e) {
+  return AUTH_ERRORS[e?.code] || `Giriş yapılamadı. (${e?.code || e?.message || e})`;
+}
+
+/** @returns {Promise<boolean>} false: kullanıcı pencereyi kapattı ya da sayfa yönlendiriliyor */
 export async function signInGoogle() {
+  const f = await loadFirebase();
+  const provider = new f.Auth.GoogleAuthProvider();
   try {
-    const f = await loadFirebase();
-    state.status = "loading"; emit();
-    const provider = new f.Auth.GoogleAuthProvider();
-    try {
-      await f.Auth.signInWithPopup(f.auth, provider);
-    } catch (e) {
-      const code = e && e.code || "";
-      if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment" || code === "auth/cancelled-popup-request") {
-        await f.Auth.signInWithRedirect(f.auth, provider);
-        return;
-      }
-      if (code === "auth/popup-closed-by-user") { state.status = "signedout"; emit(); return; }
-      throw e;
-    }
+    await f.Auth.signInWithPopup(f.auth, provider);
+    return true;
   } catch (e) {
-    state.status = "error";
-    state.error = String((e && e.message) || e);
-    emit();
-    toast("Google ile giriş yapılamadı. " + (state.error || ""), "error");
+    const code = e?.code || "";
+    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return false;
+    if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+      await f.Auth.signInWithRedirect(f.auth, provider);
+      return false;
+    }
+    throw e;
   }
+}
+
+export async function signInEmail(email, password) {
+  const f = await loadFirebase();
+  await f.Auth.signInWithEmailAndPassword(f.auth, email, password);
+}
+
+export async function registerEmail(email, password) {
+  const f = await loadFirebase();
+  const { user } = await f.Auth.createUserWithEmailAndPassword(f.auth, email, password);
+  // E-posta gitmese de hesap açılmıştır; kaydı başarısız gösterme
+  try { await f.Auth.sendEmailVerification(user); } catch (e) { console.warn(e); }
+}
+
+export async function resetPassword(email) {
+  const f = await loadFirebase();
+  try {
+    await f.Auth.sendPasswordResetEmail(f.auth, email);
+  } catch (e) {
+    if (e?.code !== "auth/user-not-found") throw e; // hesabın var olup olmadığını belli etme
+  }
+}
+
+let phoneConfirmation = null;
+
+/** @param {string} phone E.164 (+90…) @param {HTMLElement} container reCAPTCHA'nın çizileceği yer */
+export async function sendPhoneCode(phone, container) {
+  const f = await loadFirebase();
+  const slot = container.appendChild(document.createElement("div"));
+  const verifier = new f.Auth.RecaptchaVerifier(f.auth, slot, { size: "invisible" });
+  try {
+    phoneConfirmation = await f.Auth.signInWithPhoneNumber(f.auth, phone, verifier);
+  } finally {
+    verifier.clear();
+    slot.remove();
+  }
+}
+
+export async function confirmPhoneCode(code) {
+  if (!phoneConfirmation) throw Object.assign(new Error("code"), { code: "auth/code-expired" });
+  await phoneConfirmation.confirm(code);
+  phoneConfirmation = null;
 }
 
 export async function signOutUser() {
@@ -330,19 +392,19 @@ export function notifyLocalChange() {
 }
 
 export async function syncNow() {
-  if (!state.user) { toast("Önce Google ile giriş yap.", "info"); return; }
+  if (!state.user) { toast("Önce giriş yap.", "info"); return; }
   await reconcile();
   if (state.status === "synced") toast("Senkronize edildi.", "success");
 }
 
 export async function pushNow() {
-  if (!state.user) { toast("Önce Google ile giriş yap.", "info"); return; }
+  if (!state.user) { toast("Önce giriş yap.", "info"); return; }
   await push(true);
   if (state.status === "synced") toast("Buluta gönderildi.", "success");
 }
 
 export async function pullNow() {
-  if (!state.user) { toast("Önce Google ile giriş yap.", "info"); return; }
+  if (!state.user) { toast("Önce giriş yap.", "info"); return; }
   try {
     const f = fb || await loadFirebase();
     const snap = await f.F.getDoc(docRef(f));
