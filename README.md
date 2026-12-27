@@ -33,6 +33,7 @@
 | Modül | Açıklama |
 |---|---|
 | **Haftalık Program** | Gün gün blok ekleme; saat aralığı, hedef soru, süre; sıralama, kopyalama, hafta temizleme, yeni haftaya geçme (arşiv). |
+| **Kurulum Sihirbazı & Otomatik Program** | İlk girişte sınav, hedef, süre, sabit blok ve eksik konu bilgilerini alır; konu/soru/tekrar/deneme/analiz bloklarından haftalık program üretir. Tek tıkla yeniden oluşturma, sürükle-bırak. |
 | **Soru Takibi** | Ders + konu + çözülen/doğru/yanlış; net, başarı oranı, ders dağılımı; kayıt düzenleme/silme ve dönem/ders filtreleri. |
 | **Deneme Analizi** | TYT/AYT denemeleri; ders bazlı D/Y/B, net, sıralama, tür filtresi, net ve sıralama trendi, yanlış konu etiketleme. |
 | **Konu Matrisi** | 9–12. sınıf, TYT/AYT, Üniversite ve Maarif 1./2. Aşama; 4 durumlu konu takibi, tekrar tarihi ve çalışma süresi; Eski ↔ Maarif müfredat seçimi. |
@@ -82,6 +83,8 @@
 │   ├── ui.js               # DOM yardımcıları, modal, toast
 │   ├── charts.js           # SVG grafikler
 │   ├── schedule.js         # Haftalık program
+│   ├── planner.js          # Program üretici (saf fonksiyonlar)
+│   ├── onboarding.js       # Kurulum sihirbazı
 │   ├── pomodoro.js         # Odak sayacı
 │   ├── questions.js        # Soru takibi
 │   ├── exams.js            # Deneme analizi
@@ -121,6 +124,8 @@ python3 -m http.server 8000
 - Telefon (aynı Wi-Fi): `http://<yerel-ip>:8000`
 
 > `python3 -m http.server` API'yi çalıştırmaz; lig ekranı otomatik olarak **yerel moda** düşer. Canlı lig için Vercel ortamı gerekir.
+
+Planlayıcı testleri: `node --test tests/planner.test.mjs` (Node 22+)
 
 ---
 

@@ -14,7 +14,7 @@ const FB_VERSION = "10.12.2";
 const CDN = (m) => `https://www.gstatic.com/firebasejs/${FB_VERSION}/firebase-${m}.js`;
 
 const META_KEY = "yks_tracker_sync_v1";
-const SCHEMA = 2;
+const SCHEMA = 3; // store.js SCHEMA_VERSION ile aynı
 
 /* ------------------------- İç durum ------------------------- */
 
