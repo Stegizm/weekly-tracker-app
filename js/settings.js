@@ -151,7 +151,7 @@ function renderCloud() {
   }
 
   const when = s.lastSyncedAt ? new Date(s.lastSyncedAt).toLocaleString("tr-TR") : "henüz yok";
-  const who = s.user.name || s.user.email || s.user.phone || "Hesabım";
+  const who = s.user.name || s.user.email || "Hesabım";
   wrap.innerHTML = `
     <div class="cloud-account">
       ${s.user.photo
@@ -159,7 +159,7 @@ function renderCloud() {
         : `<span class="cloud-avatar cloud-avatar--ph">👤</span>`}
       <div class="cloud-account__text">
         <strong>${esc(who)}</strong>
-        <span>${esc(s.user.email || s.user.phone || "")}</span>
+        <span>${esc(s.user.email || "")}</span>
         <span class="view__sub">Son senkron: ${esc(when)}${s.dirty ? " · bekleyen değişiklik" : ""}</span>
       </div>
     </div>

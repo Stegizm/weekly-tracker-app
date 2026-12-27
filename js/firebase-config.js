@@ -4,8 +4,7 @@
    KURULUM:
    1) https://console.firebase.google.com → weekly-29512 projesini aç.
    2) Projeye Web App ekle (</> simgesi) → verilen config'i buraya yapıştır.
-   3) Authentication → Sign-in method → Google, E-posta/Şifre ve Telefon'u
-      etkinleştir (gerçek SMS için projede faturalandırma/Blaze gerekir).
+   3) Authentication → Sign-in method → Google ve E-posta/Şifre'yi etkinleştir.
    4) Authentication → Settings → Authorized domains → şunları ekle:
         stegizm.github.io
         localhost

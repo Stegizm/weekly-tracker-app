@@ -1,5 +1,5 @@
 /* =========================================================
-   cloud.js — Hesap (Google, e-posta, telefon) + Firestore bulut senkronu
+   cloud.js — Hesap (Google, e-posta) + Firestore bulut senkronu
    =========================================================
    - Çevrimdışı öncelikli: localStorage ana kaynak, bulut yedek/senkron.
    - Yalnız ilerleme verisi senkronlanır; görünüm ayarları cihazda kalır.
@@ -20,7 +20,7 @@ const SCHEMA = 3; // store.js SCHEMA_VERSION ile aynı
 
 const state = {
   status: "idle",          // idle|unconfigured|signedout|loading|syncing|synced|offline|error|conflict
-  user: null,              // { uid, email, phone, name, photo }
+  user: null,              // { uid, email, name, photo }
   lastRev: null,
   dirty: false,
   applyingRemote: false,
@@ -102,7 +102,7 @@ async function loadFirebase() {
   ]);
   const app = A.initializeApp(FIREBASE_CONFIG);
   const auth = Auth.getAuth(app);
-  auth.languageCode = "tr"; // SMS ve e-posta dili
+  auth.languageCode = "tr"; // e-posta dili
   try { await Auth.setPersistence(auth, Auth.browserLocalPersistence); } catch (e) { /* yoksay */ }
 
   let db;
@@ -149,7 +149,7 @@ async function handleUser(user) {
     emit();
     return;
   }
-  state.user = { uid: user.uid, email: user.email || "", phone: user.phoneNumber || "", name: user.displayName || "", photo: user.photoURL || "" };
+  state.user = { uid: user.uid, email: user.email || "", name: user.displayName || "", photo: user.photoURL || "" };
   const meta = getSyncMeta(user.uid);
   state.lastRev = meta.lastRev ?? null;
   state.lastSyncedAt = meta.lastSyncedAt || null;
@@ -168,14 +168,8 @@ const AUTH_ERRORS = {
   "auth/password-does-not-meet-requirements": "Şifre güvenlik koşullarını karşılamıyor.",
   "auth/user-disabled": "Bu hesap devre dışı bırakılmış.",
   "auth/too-many-requests": "Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.",
-  "auth/quota-exceeded": "SMS sınırı doldu. Başka bir yöntemle giriş yap.",
-  "auth/billing-not-enabled": "Telefonla giriş henüz etkin değil. Başka bir yöntemle giriş yap.",
   "auth/operation-not-allowed": "Bu giriş yöntemi henüz etkin değil.",
   "auth/unauthorized-domain": "Bu site adresine henüz giriş izni verilmemiş.",
-  "auth/invalid-phone-number": "Telefon numarası geçersiz.",
-  "auth/invalid-verification-code": "SMS kodu hatalı.",
-  "auth/code-expired": "Kodun süresi doldu. Yeni kod iste.",
-  "auth/captcha-check-failed": "Güvenlik doğrulaması başarısız. Tekrar dene.",
   "auth/account-exists-with-different-credential": "Bu e-posta başka bir giriş yöntemiyle kayıtlı.",
   "auth/network-request-failed": "Bağlantı kurulamadı. İnternetini kontrol et."
 };
@@ -220,27 +214,6 @@ export async function resetPassword(email) {
   } catch (e) {
     if (e?.code !== "auth/user-not-found") throw e; // hesabın var olup olmadığını belli etme
   }
-}
-
-let phoneConfirmation = null;
-
-/** @param {string} phone E.164 (+90…) @param {HTMLElement} container reCAPTCHA'nın çizileceği yer */
-export async function sendPhoneCode(phone, container) {
-  const f = await loadFirebase();
-  const slot = container.appendChild(document.createElement("div"));
-  const verifier = new f.Auth.RecaptchaVerifier(f.auth, slot, { size: "invisible" });
-  try {
-    phoneConfirmation = await f.Auth.signInWithPhoneNumber(f.auth, phone, verifier);
-  } finally {
-    verifier.clear();
-    slot.remove();
-  }
-}
-
-export async function confirmPhoneCode(code) {
-  if (!phoneConfirmation) throw Object.assign(new Error("code"), { code: "auth/code-expired" });
-  await phoneConfirmation.confirm(code);
-  phoneConfirmation = null;
 }
 
 export async function signOutUser() {

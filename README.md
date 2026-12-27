@@ -86,7 +86,7 @@
 │   ├── planner.js          # Program üretici (saf fonksiyonlar)
 │   ├── onboarding.js       # Kurulum sihirbazı
 │   ├── cloud.js            # Hesap + Firestore senkronu
-│   ├── auth-ui.js          # Giriş penceresi (Google, e-posta, telefon)
+│   ├── auth-ui.js          # Giriş penceresi (Google, e-posta)
 │   ├── pomodoro.js         # Odak sayacı
 │   ├── questions.js        # Soru takibi
 │   ├── exams.js            # Deneme analizi
