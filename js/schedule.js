@@ -4,6 +4,8 @@
 
 import { store } from "./store.js";
 import { $, $$, esc, toast, openModal, confirmDialog, modalBody } from "./ui.js";
+import { BLOCK_KINDS, FIXED_KINDS, fitIntoDay, reorderBlocks } from "./planner.js";
+import { openOnboarding } from "./onboarding.js";
 
 /** Başlangıçta bugünün gün sekmesi açılsın. */
 const TODAY_DAY_KEYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -38,14 +40,41 @@ function renderDayTabs() {
   });
 }
 
+const fixedBlocks = () => store.state.planner.profile?.fixed || [];
+
+/** Sabit bloklar programa yazılmaz (XP/istatistik şişmesin); saat sırasına göre salt okunur gösterilir. */
+function fixedRowHTML(f) {
+  return `<div class="block-fixed"><span aria-hidden="true">${FIXED_KINDS[f.kind] || "📌"}</span>
+    <span class="block__time">${esc(f.start)}–${esc(f.end)}</span> ${esc(f.label)}</div>`;
+}
+
+function renderPlanner() {
+  const wrap = $("#plannerNotes");
+  if (!wrap) return;
+  const p = store.state.planner;
+  const notes = [...p.warnings.map((t) => `⚠️ ${esc(t)}`), ...p.assumptions.map((t) => `ℹ️ ${esc(t)}`)];
+  const stale = p.generatedWeek && p.generatedWeek !== store.weekStart;
+  const wasOpen = wrap.querySelector("details")?.open;
+  wrap.innerHTML = [
+    !store.state.onboardingCompleted ? `<p>✨ Kısa kurulumu tamamla, haftalık programın otomatik hazırlansın.</p>` : "",
+    stale ? `<p>🗓️ Bu program önceki haftadan kaldı. “Yeniden Oluştur” ile güncel eksiklerine göre yenileyebilirsin.</p>` : "",
+    notes.length ? `<details ${wasOpen ? "open" : ""}><summary>Program notları (${notes.length})</summary>
+      <ul>${notes.map((n) => `<li>${n}</li>`).join("")}</ul></details>` : ""
+  ].join("");
+  wrap.hidden = !wrap.innerHTML;
+}
+
 function renderBlocks() {
   const list = $("#blockList");
   const empty = $("#blockEmpty");
   if (!list) return;
   const blocks = store.state.schedule[activeDay] || [];
 
+  const fixed = fixedBlocks().filter((f) => f.days.includes(activeDay))
+    .sort((a, b) => a.start.localeCompare(b.start));
+
   if (blocks.length === 0) {
-    list.innerHTML = "";
+    list.innerHTML = fixed.map(fixedRowHTML).join("");
     if (empty) empty.hidden = false;
     return;
   }
@@ -56,7 +85,9 @@ function renderBlocks() {
     const resultChip = hasResult
       ? `<span class="block__q block__q--ok">D: ${b.correct ?? 0} • Y: ${b.wrong ?? 0} • B: ${b.blank ?? 0}</span>`
       : (b.done && b.questionTarget ? `<span class="block__q block__q--muted">sonuç: bilgi yok</span>` : "");
-    return `
+    let fixedBefore = "";
+    while (b.startTime && fixed.length && fixed[0].start <= b.startTime) fixedBefore += fixedRowHTML(fixed.shift());
+    return `${fixedBefore}
     <article class="block ${b.done ? "is-done" : ""}" data-id="${b.id}">
       <div class="block__check">
         <input class="check" type="checkbox" ${b.done ? "checked" : ""}
@@ -64,6 +95,7 @@ function renderBlocks() {
       </div>
       <div class="block__main">
         <div class="block__title-row">
+          ${b.kind ? `<span class="pill pill--mid">${BLOCK_KINDS[b.kind]}</span>` : ""}
           ${b.subject ? `<span class="block__subject">${esc(b.subject)}</span>` : ""}
           ${b.topic ? `<span class="block__topic">📚 ${esc(b.topic)}</span>` : ""}
           ${b.startTime && b.endTime ? `<span class="block__time">🕒 ${esc(b.startTime)}–${esc(b.endTime)}</span>` : ""}
@@ -74,22 +106,88 @@ function renderBlocks() {
         <div class="block__task">${esc(b.task) || (b.topic ? "" : "<em>(açıklama yok)</em>")}</div>
       </div>
       <div class="block__actions">
+        <span class="icon-btn block__drag" data-action="drag" title="Sürükle: sırala veya gün sekmesine bırak" aria-hidden="true">⠿</span>
         <button class="icon-btn" data-action="up" title="Yukarı taşı" ${i === 0 ? "disabled" : ""}>↑</button>
         <button class="icon-btn" data-action="down" title="Aşağı taşı" ${i === blocks.length - 1 ? "disabled" : ""}>↓</button>
         <button class="icon-btn" data-action="edit" title="Düzenle">✎</button>
         <button class="icon-btn is-danger" data-action="del" title="Sil">🗑</button>
       </div>
     </article>`;
-  }).join("");
+  }).join("") + fixed.map(fixedRowHTML).join("");
 
   $$(".block", list).forEach((node) => {
     const id = node.dataset.id;
     node.querySelector('[data-action="toggle"]')?.addEventListener("change", (e) => handleToggleBlock(activeDay, id, /** @type {HTMLInputElement} */ (e.target).checked));
-    node.querySelector('[data-action="up"]')?.addEventListener("click", () => store.moveBlock(activeDay, id, -1));
-    node.querySelector('[data-action="down"]')?.addEventListener("click", () => store.moveBlock(activeDay, id, 1));
+    node.querySelector('[data-action="up"]')?.addEventListener("click", () => moveInDay(id, blocks.findIndex((b) => b.id === id) - 1));
+    node.querySelector('[data-action="down"]')?.addEventListener("click", () => moveInDay(id, blocks.findIndex((b) => b.id === id) + 1));
     node.querySelector('[data-action="edit"]')?.addEventListener("click", () => openBlockModal(id));
+    node.querySelector('[data-action="drag"]')?.addEventListener("pointerdown", (e) => startDrag(/** @type {PointerEvent} */ (e), node));
     node.querySelector('[data-action="del"]')?.addEventListener("click", () => deleteBlock(id));
   });
+}
+
+/* ------------------------- Taşıma: ↑↓ ve sürükle-bırak ------------------------- */
+
+function moveInDay(id, to) {
+  const blocks = store.state.schedule[activeDay];
+  const from = blocks.findIndex((b) => b.id === id);
+  if (from < 0 || to < 0 || to >= blocks.length || to === from) return;
+  const next = reorderBlocks(blocks, from, to, fixedBlocks(), activeDay);
+  if (!next) { toast("Bu sıra sabit bloklarla çakışıyor. Saati ✎ ile değiştirebilirsin.", "error"); return; }
+  store.setDayOrder(activeDay, next, id);
+}
+
+function moveToDay(id, day) {
+  const block = store.state.schedule[activeDay].find((b) => b.id === id);
+  if (!block || day === activeDay) return;
+  const times = fitIntoDay(block, store.state.schedule[day], fixedBlocks(), day);
+  store.moveBlockToDay(activeDay, day, id, times);
+  const label = store.DAYS.find((d) => d.key === day)?.label || "";
+  if (block.startTime && !times.startTime) toast(`${label} gününe taşındı; boş saat olmadığı için saatsiz bırakıldı.`);
+  else toast(`${label} gününe taşındı.`, "success");
+}
+
+/** Pointer Events: fare ve dokunmatikte aynı çalışır. */
+function startDrag(e, node) {
+  if (e.button) return;
+  e.preventDefault();
+  const handle = /** @type {HTMLElement} */ (e.currentTarget);
+  const list = $("#blockList");
+  const id = node.dataset.id;
+  const y0 = e.clientY, x0 = e.clientX, scroll0 = window.scrollY;
+  let target = null; // {day} | {index}
+
+  const clear = () => $$(".is-drop, .is-drop-after").forEach((n) => n.classList.remove("is-drop", "is-drop-after"));
+  const move = (ev) => {
+    node.style.transform = `translate(${ev.clientX - x0}px, ${ev.clientY - y0 + window.scrollY - scroll0}px)`;
+    clear();
+    target = null;
+    const tab = /** @type {HTMLElement|null} */ (document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".day-tab"));
+    if (tab) { tab.classList.add("is-drop"); target = { day: tab.dataset.day }; return; }
+    if (ev.clientY < 90) window.scrollBy(0, -12);
+    else if (ev.clientY > window.innerHeight - 90) window.scrollBy(0, 12);
+    const others = $$(".block", list).filter((n) => n !== node);
+    const index = others.filter((n) => { const r = n.getBoundingClientRect(); return ev.clientY > r.top + r.height / 2; }).length;
+    if (index < others.length) others[index].classList.add("is-drop");
+    else others[others.length - 1]?.classList.add("is-drop-after");
+    target = { index };
+  };
+  const end = (ev) => {
+    handle.removeEventListener("pointermove", move);
+    handle.removeEventListener("pointerup", end);
+    handle.removeEventListener("pointercancel", end);
+    clear();
+    node.classList.remove("is-dragging");
+    node.style.transform = "";
+    if (ev.type !== "pointerup" || !target) return;
+    if (target.day) moveToDay(id, target.day);
+    else moveInDay(id, target.index);
+  };
+  node.classList.add("is-dragging");
+  handle.setPointerCapture(e.pointerId);
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("pointerup", end);
+  handle.addEventListener("pointercancel", end);
 }
 
 function renderSummary() {
@@ -111,6 +209,7 @@ function renderSummary() {
 
 function render() {
   renderDayTabs();
+  renderPlanner();
   renderBlocks();
   renderSummary();
 }
@@ -436,6 +535,13 @@ async function deleteBlock(id) {
 
 /* ------------------------- Aksiyonlar ------------------------- */
 
+function regenerateAction() {
+  if (!store.state.onboardingCompleted) { openOnboarding(); return; }
+  const plan = store.regeneratePlan();
+  if (!plan) { openOnboarding(); return; }
+  toast("Program yenilendi. Tamamlanan ve elle düzenlediğin bloklar korundu.", "success");
+}
+
 function openCopyModal() {
   const others = store.DAYS.filter((d) => d.key !== activeDay);
   const bodyHTML = `
@@ -500,6 +606,8 @@ async function newWeekAction() {
 
 export function initSchedule() {
   render();
+  $("#btnRegenerate")?.addEventListener("click", regenerateAction);
+  $("#btnPlannerEdit")?.addEventListener("click", () => openOnboarding());
   $("#btnAddBlock")?.addEventListener("click", () => openBlockModal());
   $("#btnCopyDay")?.addEventListener("click", openCopyModal);
   $("#btnClearWeek")?.addEventListener("click", clearWeekAction);

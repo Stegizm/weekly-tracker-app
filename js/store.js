@@ -3,10 +3,11 @@
    ========================================================= */
 
 import { CURRICULUM_SEED } from "./curriculumData.js";
+import { BLOCK_KINDS, generatePlan, normalizeProfile, subjectLabel } from "./planner.js";
 
 const STORAGE_KEY = "yks_tracker_v1";
 const BACKUP_KEY = "yks_tracker_v1_backup";
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3; // v3: onboardingCompleted, planner, blok kind/source
 const SEED_VERSION = 3;
 
 /** @typedef {'monday'|'tuesday'|'wednesday'|'thursday'|'friday'|'saturday'|'sunday'} DayKey */
@@ -186,11 +187,39 @@ function emptySchedule() {
   return s;
 }
 
+/** Sihirbaz cevapları + son üretim bilgisi. `profile` şeması planner.js'te. */
+function emptyPlanner() {
+  return {
+    profile: null,       // null = sihirbaz hiç doldurulmadı
+    snoozedUntil: "",    // bu tarihten önce sihirbaz kendiliğinden açılmaz
+    generatedWeek: "",   // son üretimin haftası (pazartesi)
+    variant: 0,          // "Yeniden Oluştur" sayacı
+    assumptions: [],
+    warnings: []
+  };
+}
+
+function normalizePlanner(raw) {
+  const p = emptyPlanner();
+  if (!raw || typeof raw !== "object") return p;
+  const iso = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+  const texts = (v) => (Array.isArray(v) ? v.slice(0, 30).map((t) => String(t).slice(0, 300)) : []);
+  p.profile = raw.profile ? normalizeProfile(raw.profile) : null;
+  p.snoozedUntil = iso(raw.snoozedUntil);
+  p.generatedWeek = iso(raw.generatedWeek);
+  p.variant = Math.max(0, Number(raw.variant) || 0);
+  p.assumptions = texts(raw.assumptions);
+  p.warnings = texts(raw.warnings);
+  return p;
+}
+
 function defaultState() {
   return {
     version: SCHEMA_VERSION,
     createdAt: new Date().toISOString(),
     weekStart: mondayOf(),
+    onboardingCompleted: false,
+    planner: emptyPlanner(),
     schedule: emptySchedule(),
     questions: [],
     topics: [],
@@ -287,6 +316,10 @@ function normalize(raw) {
   s.settings.topicSetupDone = Boolean(raw.settings?.topicSetupDone);
   s.settings.username = String(raw.settings?.username || "").trim();
   s.settings.className = GRADES.includes(raw.settings?.className) ? raw.settings.className : "11. Sınıf";
+  // v2 → v3: eski kayıtta bu alanlar yoktur; hiçbir mevcut veri silinmez.
+  // Eski bloklar aşağıda "manual" sayılır, yani üretici onlara dokunmaz.
+  s.onboardingCompleted = raw.onboardingCompleted === true;
+  s.planner = normalizePlanner(raw.planner);
   s.schedule = { ...emptySchedule(), ...(raw.schedule || {}) };
   const optNum = (v) => (v === null || v === undefined || v === "") ? null : Math.max(0, Number(v) || 0);
   for (const d of DAYS) {
@@ -303,7 +336,8 @@ function normalize(raw) {
       correct: optNum(b.correct),
       wrong: optNum(b.wrong),
       blank: optNum(b.blank),
-      done: Boolean(b.done)
+      done: Boolean(b.done),
+      ...blockOrigin(b)
     }));
   }
   s.questions = Array.isArray(raw.questions) ? raw.questions.map(normalizeQuestion) : [];
@@ -513,6 +547,14 @@ function optNum(v) {
   return (v === null || v === undefined || v === "") ? null : Math.max(0, Number(v) || 0);
 }
 
+/** kind: blok türü; source "auto" = üretildi ve elle değiştirilmedi. */
+function blockOrigin(b) {
+  return {
+    kind: Object.hasOwn(BLOCK_KINDS, b.kind) ? b.kind : "",
+    source: b.source === "auto" ? "auto" : "manual"
+  };
+}
+
 function addBlock(day, data) {
   const list = state.schedule[day];
   const block = {
@@ -527,7 +569,8 @@ function addBlock(day, data) {
     correct: optNum(data.correct),
     wrong: optNum(data.wrong),
     blank: optNum(data.blank),
-    done: false
+    done: false,
+    ...blockOrigin(data)
   };
   list.push(block);
   commit({ type: "schedule" });
@@ -538,7 +581,7 @@ function updateBlock(day, id, patch) {
   const list = state.schedule[day];
   const i = list.findIndex((b) => b.id === id);
   if (i < 0) return;
-  const next = { ...list[i], ...patch };
+  const next = { ...list[i], ...patch, source: "manual" }; // elle düzenlenen blok yeniden üretimde korunur
   next.minutes = Number(next.minutes) || 0;
   next.questionTarget = Math.max(0, Number(next.questionTarget) || 0);
   if ("correct" in patch) next.correct = optNum(patch.correct);
@@ -575,13 +618,20 @@ function removeBlock(day, id) {
   commit({ type: "schedule" });
 }
 
-function moveBlock(day, id, dir) {
-  const list = state.schedule[day];
-  const i = list.findIndex((b) => b.id === id);
-  if (i < 0) return;
-  const j = i + dir;
-  if (j < 0 || j >= list.length) return;
-  [list[i], list[j]] = [list[j], list[i]];
+/** Sürükle-bırak: gün içindeki yeni sırayı yazar; taşınan blok artık "elle düzenlenmiş" sayılır. */
+function setDayOrder(day, list, movedId) {
+  state.schedule[day] = list.map((b) => (b.id === movedId ? { ...b, source: "manual" } : b));
+  commit({ type: "schedule" });
+}
+
+/** Sürükle-bırak: bloğu başka güne taşır (tik ve sonuçlar korunur). */
+function moveBlockToDay(fromDay, toDay, id, times) {
+  const block = state.schedule[fromDay].find((b) => b.id === id);
+  if (!block || fromDay === toDay) return;
+  state.schedule[fromDay] = state.schedule[fromDay].filter((b) => b.id !== id);
+  const target = state.schedule[toDay];
+  const at = times.startTime ? target.findIndex((b) => b.startTime && b.startTime > times.startTime) : -1;
+  target.splice(at < 0 ? target.length : at, 0, { ...block, ...times, source: "manual" });
   commit({ type: "schedule" });
 }
 
@@ -606,7 +656,7 @@ function clearWeek() {
 }
 
 function copyDay(fromDay, targetDays) {
-  const source = state.schedule[fromDay].map((b) => ({ ...b, id: uid(), done: false }));
+  const source = state.schedule[fromDay].map((b) => ({ ...b, id: uid(), done: false, source: "manual" }));
   for (const d of targetDays) {
     state.schedule[d] = source.map((b) => ({ ...b, id: uid() }));
   }
@@ -688,6 +738,104 @@ function autoAdvanceWeek() {
   }
   if (advanced) commit({ type: "schedule" });
   return advanced;
+}
+
+/* ------------------------- Onboarding & otomatik program ------------------------- */
+
+/** Sihirbaz kendiliğinden açılmalı mı? */
+function needsOnboarding() {
+  if (state.planner.snoozedUntil > toISO()) return false;
+  return state.onboardingCompleted !== true || !DAYS.some((d) => state.schedule[d.key].length);
+}
+
+/** Bugün bir daha kendiliğinden açma. */
+function snoozeOnboarding() {
+  if (!needsOnboarding()) return;
+  state.planner.snoozedUntil = addDays(toISO(), 1);
+  commit({ type: "onboarding" });
+}
+
+const topicKey = (t) => `${t.subject}|${t.title}`.toLocaleLowerCase("tr");
+
+/** Sihirbazdaki yeni eksik konulardan zaten kayıtlı olmayanlar. */
+function newTopics(list) {
+  const known = new Set(state.topics.map(topicKey));
+  return (list || [])
+    .map((t) => ({ ...t, title: String(t.title || "").trim(), subject: subjectLabel(t.subject, state.settings.subjects) }))
+    .filter((t) => t.title && !known.has(topicKey(t)) && known.add(topicKey(t)));
+}
+
+function buildPlan({ profile, topics = [], curriculumSystem }, mode, variant) {
+  return generatePlan({
+    profile, mode, variant, uid,
+    schedule: state.schedule,
+    topics: [...newTopics(topics), ...state.topics],
+    curriculum: state.curriculum,
+    wrongTopics: examWrongTopics(),
+    userSubjects: state.settings.subjects,
+    system: curriculumSystem || state.settings.curriculumSystem,
+    weekStart: state.weekStart
+  });
+}
+
+/** Kaydetmeden sonuç üretir (sihirbazın son adımı). */
+function previewPlan(draft, mode = "keep") {
+  return buildPlan(draft, mode, state.planner.variant);
+}
+
+function applyPlan(plan) {
+  state.schedule = plan.schedule;
+  state.planner.assumptions = plan.assumptions;
+  state.planner.warnings = plan.warnings;
+  state.planner.generatedWeek = state.weekStart;
+  for (const d of DAYS) for (const b of plan.schedule[d.key]) {
+    if (b.subject && !state.settings.subjects.includes(b.subject)) state.settings.subjects.push(b.subject);
+  }
+}
+
+/**
+ * Sihirbaz verisini TEK commit ile yazar → cloud.js için tek değişiklik,
+ * dolayısıyla tek push ve tek revision artışı (revision'ı cloud.js yönetir).
+ * @param {object} draft {profile, topics, curriculumSystem, targetDate}
+ * @param {object|null} plan previewPlan çıktısı; null = "sonra doldur" (taslak kalır)
+ */
+function saveOnboarding(draft, plan) {
+  const profile = normalizeProfile(draft.profile);
+  const s = state.settings;
+  state.planner.profile = profile;
+  state.planner.snoozedUntil = addDays(toISO(), 1);
+
+  for (const t of newTopics(draft.topics)) {
+    state.topics.unshift({
+      id: uid(), subject: t.subject, title: t.title,
+      priority: PRIORITIES.includes(t.priority) ? t.priority : "Orta",
+      status: "Eksik", createdAt: new Date().toISOString()
+    });
+  }
+  if (CURRICULUM_SYSTEMS[draft.curriculumSystem] && draft.curriculumSystem !== s.curriculumSystem) {
+    s.curriculumSystem = s.blockSystem = draft.curriculumSystem;
+    s.blockGrade = "";
+  }
+  if (draft.targetDate) s.targetDate = draft.targetDate;
+  if (profile.examYear && /^YKS( \d{4})?$/.test(s.countdownLabel)) s.countdownLabel = `YKS ${profile.examYear}`;
+  if (profile.target.rank) s.goals.second.targetRank = profile.target.rank;
+  if (profile.target.departments && !s.goals.second.label) s.goals.second.label = profile.target.departments;
+
+  if (plan) {
+    state.onboardingCompleted = true;
+    applyPlan(plan);
+  }
+  commit({ type: "onboarding" });
+}
+
+/** Kayıtlı profille programı yeniden üretir; tamamlanan ve elle düzenlenen bloklar kalır. */
+function regeneratePlan() {
+  if (!state.planner.profile) return null;
+  state.planner.variant += 1;
+  const plan = buildPlan({ profile: state.planner.profile }, "keep", state.planner.variant);
+  applyPlan(plan);
+  commit({ type: "schedule" });
+  return plan;
 }
 
 /* ------------------------- Geçmiş hafta arşivi ------------------------- */
@@ -1585,7 +1733,7 @@ function hasLocalData() {
     state.questions.length || state.topics.length || state.noteCards.length ||
     state.exams.length || state.resources.length || state.history.length ||
     state.activityDates.length || state.xp ||
-    Object.keys(state.daily || {}).length || hasSchedule
+    Object.keys(state.daily || {}).length || hasSchedule || state.onboardingCompleted
   );
 }
 
@@ -1655,7 +1803,9 @@ export const store = {
 
   subscribe,
 
-  addBlock, updateBlock, removeBlock, moveBlock, toggleBlock, setBlockResult, setBlockTopicPrefs,
+  addBlock, updateBlock, removeBlock, toggleBlock, setBlockResult, setBlockTopicPrefs,
+  setDayOrder, moveBlockToDay,
+  needsOnboarding, previewPlan, saveOnboarding, snoozeOnboarding, regeneratePlan,
   clearWeek, copyDay, startNewWeek, autoAdvanceWeek, dayStats, weekStats,
 
   updateHistory, removeHistory, clearHistory,

@@ -16,6 +16,7 @@ import { initLeague, refreshLeague, enterLeague } from "./league.js";
 import { initSettings, refreshSettings, applyFont } from "./settings.js";
 import { initCloud, notifyLocalChange } from "./cloud.js";
 import { evaluateQuests } from "./quests.js";
+import { initOnboarding } from "./onboarding.js";
 
 const PRIMARY = ["schedule", "pomodoro", "questions", "exams", "dashboard", "daha"];
 const SECONDARY = ["konular", "kaynaklar", "notlar", "ayarlar", "lig"];
@@ -235,6 +236,8 @@ function boot() {
 
   store.subscribe(handleChange);
   store.subscribe(() => notifyLocalChange());
+
+  safe("onboarding", initOnboarding);
 
   let granted = [];
   try { granted = evaluateQuests(); } catch (e) {}

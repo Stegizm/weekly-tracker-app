@@ -18,7 +18,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css?v=18" />
+  <link rel="stylesheet" href="css/styles.css?v=19" />
 </head>
 <body>
   <a class="skip-link" href="#main">İçeriğe geç</a>
@@ -59,15 +59,18 @@
 
       <div class="schedule-toolbar">
         <button id="btnAddBlock" class="btn btn--primary" type="button">＋ Blok Ekle</button>
+        <button id="btnRegenerate" class="btn btn--accent" type="button">✨ Yeniden Oluştur</button>
+        <button id="btnPlannerEdit" class="btn" type="button">Program Bilgilerim</button>
         <button id="btnCopyDay" class="btn" type="button">Günü Kopyala</button>
         <button id="btnClearWeek" class="btn btn--danger" type="button">Haftayı Temizle</button>
         <button id="btnNewWeek" class="btn btn--accent" type="button">Yeni Haftaya Geç</button>
       </div>
 
+      <div id="plannerNotes" class="planner-notes" hidden></div>
       <div id="blockList" class="block-list" aria-live="polite"></div>
       <div id="blockEmpty" class="empty" hidden>
         <p>Bu gün için henüz blok yok.</p>
-        <p class="empty__hint">“Blok Ekle” ile planını sıfırdan oluştur.</p>
+        <p class="empty__hint">“Blok Ekle” ile elle ekle ya da “Yeniden Oluştur” ile otomatik doldur.</p>
       </div>
     </section>
 
@@ -659,6 +662,8 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <div id="onboarding" class="modal onb" role="dialog" aria-modal="true" aria-labelledby="onbTitle" hidden></div>
+
   <div id="modal" class="modal" hidden>
     <div class="modal__backdrop" data-close="true"></div>
     <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -671,6 +676,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=18"></script>
+  <script type="module" src="js/app.js?v=19"></script>
 </body>
 </html>
