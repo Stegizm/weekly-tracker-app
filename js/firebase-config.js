@@ -2,9 +2,9 @@
    firebase-config.js — Firebase web ayarları (herkese açık)
    =========================================================
    KURULUM:
-   1) https://console.firebase.google.com → yeni proje oluştur.
+   1) https://console.firebase.google.com → weekly-29512 projesini aç.
    2) Projeye Web App ekle (</> simgesi) → verilen config'i buraya yapıştır.
-   3) Authentication → Sign-in method → Google'ı etkinleştir.
+   3) Authentication → Sign-in method → Google ve E-posta/Şifre'yi etkinleştir.
    4) Authentication → Settings → Authorized domains → şunları ekle:
         stegizm.github.io
         localhost
@@ -24,12 +24,12 @@
    ========================================================= */
 
 export const FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyDP0cken8Z4ojv2uo6vUnxzE1Hnt1LkqeU",
+  authDomain: "weekly-29512.firebaseapp.com",
+  projectId: "weekly-29512",
+  storageBucket: "weekly-29512.firebasestorage.app",
+  messagingSenderId: "292796511589",
+  appId: "1:292796511589:web:fb3188c69fb0c137a1dd8c"
 };
 
 /** Config doldurulunca otomatik algılanır; istersen elle true yapabilirsin. */

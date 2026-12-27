@@ -11,7 +11,8 @@ import { $, $$, esc, toast } from "./ui.js";
 import {
   BLOCK_KINDS, FIELDS, FIXED_KINDS, PLANNER_DEFAULTS, normalizeProfile, subjectsForField
 } from "./planner.js";
-import { onCloudChange, signInGoogle, snapshot as cloudSnapshot } from "./cloud.js";
+import { openAuth } from "./auth-ui.js";
+import { onCloudChange, snapshot as cloudSnapshot } from "./cloud.js";
 
 const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday"];
 const EVERY_DAY = [...WEEKDAYS, "saturday", "sunday"];
@@ -107,7 +108,7 @@ const STEPS = [
           <small class="field-hint">Seçmezsen yalnızca TYT dersleri planlanır.</small>
         </div>
         ${field("onbSystem", "Müfredat", select("onbSystem", "curriculumSystem", Object.entries(store.CURRICULUM_SYSTEMS).map(([k, v]) => [k, v.label]), draft.curriculumSystem), "Konu önerileri bu listeden gelir.")}
-        ${cloud.configured && !cloud.user ? `<p class="field-hint">Başka cihazda verin mi var? <button type="button" class="btn btn--ghost btn--sm" data-act="login">Google ile Giriş Yap</button></p>` : ""}`;
+        ${cloud.configured && !cloud.user ? `<p class="field-hint">Başka cihazda verin mi var? <button type="button" class="btn btn--ghost btn--sm" data-act="login">Giriş Yap</button></p>` : ""}`;
     }
   },
   {
@@ -334,7 +335,7 @@ function handleClick(e) {
   else if (d.delTopic) { draft.topics.splice(Number(d.delTopic), 1); render(); }
   else if (d.questions) { p.dailyQuestions = Number(d.questions); render(); }
   else if (d.act === "add-topic") { if (addTopic()) { render(); $("#onbTopic")?.focus(); } }
-  else if (d.act === "login") signInGoogle();
+  else if (d.act === "login") openAuth();
   else if (d.act === "later") later();
   else if (d.act === "back") go(step - 1);
   else if (d.act === "defaults") go(LAST);

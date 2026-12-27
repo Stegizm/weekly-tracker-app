@@ -6,9 +6,10 @@
 import { store } from "./store.js";
 import { $, $$, esc, toast, confirmDialog } from "./ui.js";
 import {
-  signInGoogle, signOutUser, syncNow, pushNow, pullNow, deleteCloudData,
+  signOutUser, syncNow, pushNow, pullNow, deleteCloudData,
   onCloudChange, snapshot as cloudSnapshot, statusLabel
 } from "./cloud.js";
+import { openAuth } from "./auth-ui.js";
 
 const SYS_STACK = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif';
 const JAKARTA = '"Plus Jakarta Sans", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif';
@@ -135,22 +136,22 @@ function renderCloud() {
   }
 
   if (!s.configured) {
-    wrap.innerHTML = `<p class="view__sub">Bulut senkronu henüz yapılandırılmadı. <code>js/firebase-config.js</code> içine Firebase web ayarlarını gir; ardından buradan Google ile giriş yapabileceksin.</p>`;
+    wrap.innerHTML = `<p class="view__sub">Bulut senkronu henüz yapılandırılmadı. <code>js/firebase-config.js</code> içine Firebase web ayarlarını gir; ardından buradan giriş yapabileceksin.</p>`;
     return;
   }
 
   if (!s.user) {
     wrap.innerHTML = `
       <div class="head-actions">
-        <button id="cloudLogin" class="btn btn--primary" type="button">Google ile Giriş Yap</button>
+        <button id="cloudLogin" class="btn btn--primary" type="button">Giriş Yap / Hesap Oluştur</button>
       </div>
-      <p class="field-hint">Verilerin yalnızca senin Google hesabına bağlı Firestore alanında tutulur; başka kullanıcılar göremez.</p>`;
-    $("#cloudLogin")?.addEventListener("click", () => signInGoogle());
+      <p class="field-hint">Verilerin yalnızca senin hesabına bağlı Firestore alanında tutulur; başka kullanıcılar göremez.</p>`;
+    $("#cloudLogin")?.addEventListener("click", () => openAuth());
     return;
   }
 
   const when = s.lastSyncedAt ? new Date(s.lastSyncedAt).toLocaleString("tr-TR") : "henüz yok";
-  const who = s.user.name || s.user.email || "Google hesabı";
+  const who = s.user.name || s.user.email || "Hesabım";
   wrap.innerHTML = `
     <div class="cloud-account">
       ${s.user.photo
