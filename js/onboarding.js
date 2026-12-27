@@ -184,12 +184,12 @@ const STEPS = [
       const subjects = subjectsForField(draft.profile.field);
       const saved = store.pendingTopics();
       return `
-        <p class="view__sub">Öncelik ya da tamamlanma yüzdesi ver; ikisi de boşsa ders normal ağırlığını alır.</p>
+        <p class="view__sub">Öncelik ya da tamamlanma yüzdesi ver; ikisi de boşsa ders normal ağırlığını alır. “İhtiyaç yok” dediğin ders programa girmez.</p>
         <div class="onb-subjects">
           ${subjects.map((name) => {
             const v = draft.profile.subjects.find((s) => s.subject === name) || { priority: null, pct: null };
             return `<div class="onb-row"><strong>${esc(name)}</strong>
-              <select data-subject="${esc(name)}" data-key="priority" aria-label="${esc(name)} önceliği">${options([["", "Öncelik —"], [1, "1 · Çok eksik"], [2, "2 · Eksik"], [3, "3 · Az eksik"]], v.priority)}</select>
+              <select data-subject="${esc(name)}" data-key="priority" aria-label="${esc(name)} önceliği">${options([["", "Öncelik —"], [1, "1 · Çok eksik"], [2, "2 · Eksik"], [3, "3 · Az eksik"], [0, "İhtiyaç yok"]], v.priority)}</select>
               <input data-subject="${esc(name)}" data-key="pct" type="number" min="0" max="100" inputmode="numeric" placeholder="% bitti" value="${v.pct ?? ""}" aria-label="${esc(name)} tamamlanma yüzdesi" /></div>`;
           }).join("")}
         </div>

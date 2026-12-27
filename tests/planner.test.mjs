@@ -77,6 +77,19 @@ test("öncelikli ders daha çok süre alır; hiçbir ders günde 2'yi geçmez", 
   }
 });
 
+test("ihtiyaç yok: ders programa girmez; boş öncelik bunu tetiklemez", () => {
+  const skip = (names) => ({ ...PROFILE, subjects: names.map((subject) => ({ subject, priority: 0, pct: null })) });
+  const plan = run({ profile: skip(["Kimya"]), topics: [{ subject: "Kimya", title: "Gazlar", priority: "Yüksek", status: "Eksik" }] });
+  assert.ok(!all(plan).some((b) => b.subject === "Kimya"));
+  assert.ok(!plan.warnings.some((w) => /Kimya|Gazlar/.test(w)));
+  const none = run({ profile: skip(["Türkçe", "Matematik", "Fizik", "Kimya", "Biyoloji", "Tarih", "Coğrafya", "Felsefe", "Din Kültürü"]) });
+  assert.ok(!all(none).some((b) => b.kind === "konu"));
+  assert.ok(none.warnings.some((w) => w.includes("İhtiyaç yok")));
+  for (const v of [null, "", undefined]) {
+    assert.equal(normalizeProfile({ subjects: [{ subject: "Fizik", priority: v, pct: 50 }] }).subjects[0].priority, null);
+  }
+});
+
 test("eksik konular önce planlanır, tamamlananlar planlanmaz", () => {
   const plan = run({ topics: [
     { subject: "Matematik", title: "Türev", priority: "Yüksek", status: "Eksik" },

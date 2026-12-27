@@ -220,7 +220,7 @@ export function normalizeProfile(raw) {
   })).filter((f) => f.days.length && isTime(f.start) && isTime(f.end) && f.start !== f.end);
   p.subjects = list(raw.subjects).filter((s) => ALL_SUBJECTS.includes(s.subject)).map((s) => ({
     subject: s.subject,
-    priority: [1, 2, 3].includes(Number(s.priority)) ? Number(s.priority) : null,
+    priority: numOrNull(s.priority, 0, 3), // 0 = "ihtiyaç yok": ders programa girmez
     pct: numOrNull(s.pct, 0, 100)
   })).filter((s) => s.priority !== null || s.pct !== null);
   const rawFreq = raw.exams?.perWeek;
@@ -270,7 +270,7 @@ function buildSlots(free, budget, peak) {
 /** Ders ağırlıkları: sınav payı × ihtiyaç; tek kalem haftayı ele geçiremez. */
 function weightedItems(ctx) {
   const { profile, topics, curriculum, grades } = ctx;
-  const items = examItems(profile.field).map((it) => {
+  const items = examItems(profile.field).filter((it) => !ctx.skipped.has(it.subject)).map((it) => {
     const own = profile.subjects.find((s) => s.subject === it.subject);
     let pct = own ? own.pct : null;
     if (pct === null) {
@@ -304,6 +304,7 @@ function allocate(items, count, already, turn) {
     g.members = [...g.members.slice(k), ...g.members.slice(0, k)].sort((a, b) => b.need - a.need);
   }
   const remain = Object.fromEntries(items.map((i) => [i.key, 0]));
+  if (!list.length) return remain;
   for (let n = 0; n < count; n++) {
     const best = list.reduce((a, b) => (b.weight / (2 * b.seats + 1) > a.weight / (2 * a.seats + 1) ? b : a));
     remain[best.members[best.seats % best.members.length].key]++;
@@ -472,6 +473,7 @@ export function generatePlan(input) {
   if (!AYT_QUESTIONS[profile.field] || profile.field === "DIL") delete grades.AYT;
   const inCurriculum = (subject, title) => curriculum.some((c) =>
     norm(c.topic) === norm(title) && plannerSubjects(c.subject).includes(subject));
+  const skipped = new Set(profile.subjects.filter((s) => s.priority === 0).map((s) => s.subject));
   const topics = (input.topics || [])
     .filter((t) => t.title && t.status !== "Tamamlandı")
     .map((t) => {
@@ -479,8 +481,9 @@ export function generatePlan(input) {
       const exact = all.length > 1 ? all.filter((s) => inCurriculum(s, t.title)) : [];
       return { title: t.title, points: TOPIC_POINTS[t.priority] || 2, subjects: exact.length ? exact : all };
     })
+    .filter((t) => !t.subjects.length || t.subjects.some((s) => !skipped.has(s)))
     .sort((a, b) => b.points - a.points);
-  const ctx = { profile, topics, curriculum, grades, wrongTopics: input.wrongTopics || [] };
+  const ctx = { profile, skipped, topics, curriculum, grades, wrongTopics: input.wrongTopics || [] };
 
   /* 2) Korunacak bloklar ve günlük boş zaman */
   const days = DAY_KEYS.map((key, i) => {
@@ -514,6 +517,7 @@ export function generatePlan(input) {
 
   /* 3) Denemeler ve analizleri (uzun ve bölünemez oldukları için önce) */
   const items = weightedItems(ctx);
+  if (!items.length) warnings.push("Tüm dersler “İhtiyaç yok” seçildi; ders bloğu oluşturulmadı.");
   const keptExams = days.reduce((a, d) => a + d.kept.filter((b) => b.kind === "deneme").length, 0);
   const examCount = Math.max(0, Math.ceil(perWeek) - keptExams);
   const second = profile.field === "DIL" ? "YDT" : profile.field ? "AYT" : null;
@@ -555,7 +559,7 @@ export function generatePlan(input) {
       continue;
     }
     // Tam deneme sığmıyor → tek derslik branş denemesi
-    const bday = examDays.find((d) => !hasExam(d) && d.budget >= 40 && findGap(d.free, 40, peak ? peak[0] : 600) !== null);
+    const bday = items.length && examDays.find((d) => !hasExam(d) && d.budget >= 40 && findGap(d.free, 40, peak ? peak[0] : 600) !== null);
     if (!bday) { warnings.push(`${type} denemesine uygun boşluk bulunamadı.`); continue; }
     const top = [...items].sort((a, b) => b.weight - a.weight)[branchCount++ % items.length];
     const s = findGap(bday.free, 40, peak ? peak[0] : 600);
@@ -614,7 +618,8 @@ export function generatePlan(input) {
   /* 7) Tekrar blokları: vadesi gelen konular + dün/bugün çalışılanlar */
   const weekEnd = new Date(Date.UTC(y, m - 1, dd + 6)).toISOString().slice(0, 10);
   const due = curriculum.filter((c) => c.reviewDate && c.reviewDate <= weekEnd
-    && Object.values(grades).includes(c.grade)).map((c) => c.topic);
+    && Object.values(grades).includes(c.grade)
+    && !plannerSubjects(c.subject).every((s) => skipped.has(s))).map((c) => c.topic);
   const studied = (d) => d.blocks.filter((b) => b.kind === "konu" && b.topic).map((b) => b.topic);
   for (const d of days) {
     for (const s of d.slots.filter((x) => x.kind === "tekrar")) {
