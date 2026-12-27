@@ -3,9 +3,9 @@
    ========================================================= */
 
 import { store } from "./store.js";
-import { $, $$, esc, toast, openModal, modalBody, initModal } from "./ui.js";
+import { $, $$, esc, toast, openModal, confirmDialog, modalBody, initModal } from "./ui.js";
 import { initSchedule, refreshSchedule } from "./schedule.js";
-import { initPomodoro, refreshPomodoro } from "./pomodoro.js";
+import { initPomodoro, isPomodoroRunning, refreshPomodoro } from "./pomodoro.js";
 import { initQuestions, refreshQuestions } from "./questions.js";
 import { initExams, refreshExams } from "./exams.js";
 import { initNotes, refreshNotes } from "./notes.js";
@@ -48,6 +48,16 @@ function initTabs() {
   });
   const initial = (location.hash || "").replace("#", "");
   switchView(initial);
+}
+
+/** Logo ana sayfaya götürür; sayfadan çıkmak çalışan sayacı sıfırladığı için önce sorar. */
+function initBrandLink() {
+  const link = /** @type {HTMLAnchorElement|null} */ ($("#brandLink"));
+  link?.addEventListener("click", async (e) => {
+    if (!isPomodoroRunning() || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    if (await confirmDialog("Odak sayacı çalışıyor", "Ana sayfaya geçersen sayaç sıfırlanır. Devam edilsin mi?")) location.href = link.href;
+  });
 }
 
 /* ------------------------- Dışa / İçe aktarma ------------------------- */
@@ -227,6 +237,7 @@ function boot() {
   safe("kaynaklar", initResources);
   safe("lig", initLeague);
   safe("ayarlar", initSettings);
+  safe("brand", initBrandLink);
 
   safe("font", () => applyFont(store.state.settings.font));
   safe("rank", renderRankChip);

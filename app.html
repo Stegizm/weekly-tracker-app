@@ -18,19 +18,19 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css?v=22" />
+  <link rel="stylesheet" href="css/styles.css?v=23" />
 </head>
 <body>
   <a class="skip-link" href="#main">İçeriğe geç</a>
 
   <header class="topbar">
-    <div class="topbar__brand">
+    <a class="topbar__brand" id="brandLink" href="index.html" title="Ana sayfa">
       <span class="topbar__logo" aria-hidden="true"><img src="assets/logo.png" alt="" /></span>
       <div class="topbar__titles">
         <strong>Obsidion Studios</strong>
         <small id="weekLabel">—</small>
       </div>
-    </div>
+    </a>
     <div class="topbar__right">
       <button id="countdownChip" class="chip chip--count" type="button" title="Sınava kalan süre" hidden></button>
       <button id="rankChip" class="chip" type="button" title="Rütbe ve görevler"></button>
@@ -676,6 +676,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=22"></script>
+  <script type="module" src="js/app.js?v=23"></script>
 </body>
 </html>

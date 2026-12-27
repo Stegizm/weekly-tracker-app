@@ -166,6 +166,8 @@ function renderLinkSelect() {
   if (linkedKey) sel.value = linkedKey;
 }
 
+export const isPomodoroRunning = () => running;
+
 export function initPomodoro() {
   renderPresets();
   renderLinkSelect();
