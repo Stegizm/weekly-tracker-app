@@ -24,12 +24,12 @@
    ========================================================= */
 
 export const FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyDP0cken8Z4ojv2uo6vUnxzE1Hnt1LkqeU",
+  authDomain: "weekly-29512.firebaseapp.com",
+  projectId: "weekly-29512",
+  storageBucket: "weekly-29512.firebasestorage.app",
+  messagingSenderId: "292796511589",
+  appId: "1:292796511589:web:fb3188c69fb0c137a1dd8c"
 };
 
 /** Config doldurulunca otomatik algılanır; istersen elle true yapabilirsin. */
